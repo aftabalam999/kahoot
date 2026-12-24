@@ -180,6 +180,7 @@ function openEditor(quiz) {
   draft = quiz ? JSON.parse(JSON.stringify(quiz)) : { id: null, title: '', questions: [blankQ()] };
   $('#title').value = draft.title;
   $('#editError').textContent = '';
+  $('#editNote').textContent = '';
   renderQuestions();
   show('editor');
 }
@@ -248,6 +249,37 @@ $('#addQ').onclick = () => {
   $('#questions').lastElementChild.scrollIntoView({ behavior: 'smooth' });
 };
 $('#backBtn').onclick = () => show('library');
+
+// Many questions at once from a spreadsheet saved as CSV
+$('#csvTemplate').onclick = () => download('quiz-questions-sample.csv', QuizCsv.TEMPLATE, 'text/csv');
+$('#csvAddBtn').onclick = () => $('#csvFile').click();
+$('#csvFile').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  $('#editNote').textContent = '';
+  $('#editError').textContent = '';
+  if (file.size > 2 * 1024 * 1024) {
+    $('#editError').textContent = 'This file is too big. Use a CSV file under 2 MB.';
+    return;
+  }
+  const { questions, errors } = QuizCsv.questionsFromCsv(await file.text(), TIMES);
+  // A new quiz starts with one empty question; the file's questions take its place
+  const empty = (q) => !q.text.trim() && q.options.every((o) => !o.trim());
+  const kept = draft.questions.filter((q) => !empty(q));
+  const room = 200 - kept.length;
+  const added = questions.slice(0, Math.max(0, room));
+  if (added.length) {
+    draft.questions = kept.concat(added);
+    renderQuestions();
+    $('#editNote').textContent = `Added ${added.length} question${added.length === 1 ? '' : 's'} from ${file.name}. Check them, then press Save quiz.`;
+  }
+  const problems = errors.slice(0, 5);
+  if (errors.length > 5) problems.push(`…and ${errors.length - 5} more rows with problems.`);
+  if (questions.length > added.length) problems.push(`${questions.length - added.length} questions were left out: a quiz can have 200 at most.`);
+  if (!questions.length && !errors.length) problems.push('No questions were found in this file.');
+  $('#editError').textContent = problems.join(' ');
+};
 
 // Returns a message for the first problem found, or '' when the quiz can be played.
 function problem(quiz) {

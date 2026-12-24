@@ -75,7 +75,9 @@ label { font-weight: 600; font-size: .9rem; color: var(--muted); display: block;
 .qcard input[type=radio] { width: 20px; height: 20px; accent-color: var(--good); }
 .qhead { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .qhead select { width: auto; }
-.sticky { position: sticky; bottom: 0; background: linear-gradient(transparent, var(--bg) 35%); padding: 24px 0 12px; }
+.sticky { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 10px 0 12px; }
+.sticky p { margin: 0 0 8px; }
+.sticky p:empty { display: none; }
 
 /* Lobby */
 .lobby { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; }
