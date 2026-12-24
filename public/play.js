@@ -8,7 +8,7 @@ let stopTimer = () => {};
 function show(name) {
   for (const s of document.querySelectorAll('section')) s.hidden = s.id !== 'v-' + name;
   if (name !== 'question') stopTimer();
-  $('#footer').hidden = !me || ['join', 'gone', 'final'].includes(name);
+  $('#footer').hidden = !me || ['role', 'join', 'gone', 'final'].includes(name);
 }
 function saved() {
   try {
@@ -27,11 +27,37 @@ function ordinal(n) {
   return n + (s[(v - 20) % 10] || s[v] || s[0]);
 }
 
-const urlPin = new URLSearchParams(location.search).get('pin');
-if (urlPin) {
-  $('#pin').value = urlPin.replace(/\D/g, '').slice(0, 6);
-  $('#name').focus();
+const ROLE = 'quizrush.role';
+const params = new URLSearchParams(location.search);
+const urlPin = params.get('pin');
+if (params.get('role') === 'choose') {
+  localStorage.removeItem(ROLE);
+  history.replaceState(null, '', '/');
 }
+
+// A QR code or PIN link always means a student. Otherwise ask once and remember.
+if (urlPin) {
+  localStorage.setItem(ROLE, 'student');
+  $('#pin').value = urlPin.replace(/\D/g, '').slice(0, 6);
+  show('join');
+  $('#name').focus();
+} else if (localStorage.getItem(ROLE) === 'teacher') {
+  location.replace('/host.html');
+} else if (localStorage.getItem(ROLE) === 'student') {
+  show('join');
+} else {
+  show('role');
+}
+
+$('#roleTeacher').onclick = () => {
+  localStorage.setItem(ROLE, 'teacher');
+  location.href = '/host.html';
+};
+$('#roleStudent').onclick = () => {
+  localStorage.setItem(ROLE, 'student');
+  show('join');
+  $('#pin').focus();
+};
 
 function join(data, onFail) {
   socket.emit('player:join', data, (res) => {
@@ -60,10 +86,10 @@ $('#joinForm').onsubmit = (e) => {
 socket.on('connect', () => {
   $('#conn').hidden = true;
   const s = me || saved();
-  if (!s || (urlPin && urlPin !== s.pin)) return;
+  if (!s || (urlPin && urlPin !== s.pin) || localStorage.getItem(ROLE) !== 'student') return;
   join({ pin: s.pin, playerId: s.playerId }, () => {
     forget();
-    show('join');
+    show(localStorage.getItem(ROLE) === 'student' ? 'join' : 'role');
   });
 });
 socket.on('disconnect', () => ($('#conn').hidden = false));
@@ -123,6 +149,7 @@ socket.on('p:result', (r) => {
 });
 
 socket.on('p:final', (f) => {
+  localStorage.removeItem(SESSION); // a finished game should not come back on the next visit
   $('#fRank').textContent = `${ordinal(f.rank)} of ${f.of}`;
   $('#fDetail').textContent = `${f.score} points · ${f.correct} of ${f.total} correct`;
   show('final');

@@ -107,6 +107,15 @@ label { font-weight: 600; font-size: .9rem; color: var(--muted); display: block;
 .board li.first { background: var(--accent); color: var(--accent-ink); font-size: 1.5rem; }
 .board .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* Role choice */
+button.role {
+  width: 100%; display: flex; align-items: center; gap: 16px; text-align: left; padding: 20px;
+  background: var(--card); color: var(--text); border: 2px solid var(--line); border-radius: 18px; font-size: 1.2rem;
+}
+button.role:hover { border-color: var(--accent); }
+button.role .bigmark { font-size: 3rem; }
+button.role .sub { font-weight: 400; font-size: .95rem; color: var(--muted); }
+
 /* Phone */
 .phone { min-height: 100dvh; display: flex; flex-direction: column; }
 .phone .wrap { width: 100%; flex: 1; display: flex; flex-direction: column; }

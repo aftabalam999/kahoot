@@ -1,3 +1,6 @@
+// Only people who chose "teacher" get the quiz builder; everyone else goes to the role screen.
+if (localStorage.getItem('quizrush.role') !== 'teacher') location.replace('/');
+
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);

@@ -13,7 +13,21 @@
     <span id="conn" class="muted" hidden>Reconnecting…</span>
   </div>
 
-  <section id="v-join" class="fill stack">
+  <section id="v-role" class="fill stack" hidden>
+    <h1>Who are you?</h1>
+    <p class="muted">Choose once. You can change it later.</p>
+    <button class="role" id="roleTeacher">
+      <span class="bigmark">🧑‍🏫</span>
+      <span><strong>I'm a teacher</strong><br><span class="sub">Make quizzes and run a game</span></span>
+    </button>
+    <button class="role" id="roleStudent">
+      <span class="bigmark">🎒</span>
+      <span><strong>I'm a student</strong><br><span class="sub">Join a game with a PIN and play</span></span>
+    </button>
+    <p class="muted center">Free for everyone. No ads, no paid plans.</p>
+  </section>
+
+  <section id="v-join" class="fill stack" hidden>
     <h1>Join a game</h1>
     <form id="joinForm" class="stack" autocomplete="off">
       <div>
@@ -27,7 +41,7 @@
       <p class="error" id="joinError" role="alert"></p>
       <button class="big" type="submit" style="width:100%">Join</button>
     </form>
-    <p class="muted center">Are you the presenter? <a href="/host.html">Make or start a quiz</a></p>
+    <p class="muted center">Not a student? <a href="/?role=choose">Change role</a></p>
   </section>
 
   <section id="v-lobby" class="fill center stack" hidden>
