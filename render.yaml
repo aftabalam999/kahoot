@@ -1,0 +1,14 @@
+# Render reads this file when you choose New > Blueprint and pick this repo.
+services:
+  - type: web
+    name: quizrush
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL # the Postgres connection string from Neon; Render asks you to paste it
+        sync: false
+      - key: TRUST_PROXY
+        value: "1"

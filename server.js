@@ -211,8 +211,9 @@ function syncHost(g, socket) {
 
 // ---------- sockets ----------
 
-io.use((socket, next) => {
-  socket.data.user = auth.userFromCookie(socket.handshake.headers.cookie);
+io.use(async (socket, next) => {
+  // A database hiccup must not stop students from joining, so it only means "not logged in"
+  socket.data.user = await auth.userFromCookie(socket.handshake.headers.cookie).catch(() => null);
   next();
 });
 
@@ -372,9 +373,16 @@ setInterval(() => {
   }
 }, 60 * 1000).unref();
 
-server.listen(PORT, () => {
+auth.store.ready
+  .catch((e) => {
+    console.error('Could not open the database:', e.message);
+    process.exit(1);
+  })
+  .then(() => server.listen(PORT, started));
+
+function started() {
   const ip = lanIp();
-  console.log(`QuizRush is running.`);
+  console.log(`QuizRush is running. Accounts are kept in: ${auth.store.kind}.`);
   console.log(`  Presenter: http://localhost:${PORT}/host.html`);
   if (ip) console.log(`  Phones on the same Wi-Fi: http://${ip}:${PORT}`);
-});
+}

@@ -28,20 +28,26 @@ There is no fixed limit on players. `npm test` checks accounts and plays a full 
 
 - The first screen asks "teacher or student". Students only join and play, with no account. A QR code or PIN link always opens as a student.
 - Teachers create an account with an email and password. Their quizzes are saved to the account and open on any device. Starting a game needs a login.
-- Accounts and quizzes are kept in one SQLite file, `data/quizrush.db`. Back this file up. Passwords are stored hashed (scrypt), never as plain text.
+- On your own computer, accounts and quizzes are kept in one SQLite file, `data/quizrush.db`. When hosted they are kept in Postgres. Passwords are stored hashed (scrypt), never as plain text.
 - There is no "forgot password" yet, because that needs an email service.
 - Games live in the server's memory. If the server restarts, games in progress are lost; saved quizzes are not.
 - Everything is free. There are no ads and no paid plans.
 - A player whose phone locks or loses signal is put back into the game when it reconnects.
 
-## Put it on the internet
+## Put it on the internet for free (Render + Neon)
 
-Any host that runs a Node.js server with WebSockets works (Render, Railway, Fly.io, a VPS).
+The app runs on Render's free plan. Teacher accounts and quizzes go in a free Neon Postgres database, so they are kept when the server restarts.
 
-- Build command: `npm install`
-- Start command: `npm start`
-- Needs Node.js 22.13 or newer (it uses Node's built-in SQLite).
+1. In Neon, create a project and copy its connection string (it starts with `postgresql://`).
+2. In Render, choose New > Blueprint and pick this GitHub repo. Render reads `render.yaml`.
+3. When Render asks for `DATABASE_URL`, paste the Neon connection string. Then apply.
+4. Open the address Render gives you. Every push to `main` is deployed again.
+
+Good to know about hosting:
+
+- Treat the connection string like a password. Keep it out of the code and out of chat.
+- The free Render server sleeps after about 15 minutes without visitors. The next visit takes up to a minute to wake it, so open the site a few minutes before class.
 - Run one instance only, because games are kept in memory.
-- Give it a disk that is kept between restarts and set `DATA_DIR` to a folder on it. On a host without one (for example Render's free plan), every teacher account and quiz is lost on each restart or deploy.
-- Set `TRUST_PROXY=1` when the host puts a proxy in front of the app, so the limit on login tries counts each visitor separately.
-- Optional: set `PUBLIC_URL` (for example `https://quiz.example.org`) if the join address on the lobby screen is wrong behind a proxy.
+- Without `DATABASE_URL` the app uses the SQLite file instead; set `DATA_DIR` to choose its folder. That needs Node.js 22.13 or newer.
+- `TRUST_PROXY=1` (already in `render.yaml`) lets the limit on login tries count each visitor separately behind Render's proxy.
+- Optional: set `PUBLIC_URL` (for example `https://quiz.example.org`) if the join address on the lobby screen is wrong.

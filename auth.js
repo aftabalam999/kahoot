@@ -1,46 +1,14 @@
-// Teacher accounts, login sessions and saved quizzes, kept in one SQLite file.
+// Teacher accounts, login sessions and saved quizzes. store.js decides where they are kept.
 const express = require('express');
 const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
 const { promisify } = require('util');
-const { DatabaseSync } = require('node:sqlite');
+const store = require('./store');
 
 const scrypt = promisify(crypto.scrypt);
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const COOKIE = 'qr_session';
 const SESSION_MS = 30 * 24 * 60 * 60 * 1000;
 
-fs.mkdirSync(DATA_DIR, { recursive: true });
-const db = new DatabaseSync(path.join(DATA_DIR, 'quizrush.db'));
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  CREATE TABLE IF NOT EXISTS users (
-    id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, name TEXT NOT NULL, pass TEXT NOT NULL, created INTEGER NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS sessions (
-    token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires INTEGER NOT NULL
-  );
-  CREATE TABLE IF NOT EXISTS quizzes (
-    id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, title TEXT NOT NULL, data TEXT NOT NULL, updated INTEGER NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS quizzes_user ON quizzes (user_id);
-`);
-
-const q = {
-  userByEmail: db.prepare('SELECT * FROM users WHERE email = ?'),
-  addUser: db.prepare('INSERT INTO users (email, name, pass, created) VALUES (?, ?, ?, ?)'),
-  addSession: db.prepare('INSERT INTO sessions (token_hash, user_id, expires) VALUES (?, ?, ?)'),
-  session: db.prepare('SELECT u.id, u.email, u.name FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires > ?'),
-  dropSession: db.prepare('DELETE FROM sessions WHERE token_hash = ?'),
-  dropOldSessions: db.prepare('DELETE FROM sessions WHERE expires <= ?'),
-  quizzes: db.prepare('SELECT id, title, data FROM quizzes WHERE user_id = ? ORDER BY updated DESC'),
-  countQuizzes: db.prepare('SELECT COUNT(*) AS n FROM quizzes WHERE user_id = ?'),
-  addQuiz: db.prepare('INSERT INTO quizzes (user_id, title, data, updated) VALUES (?, ?, ?, ?)'),
-  setQuiz: db.prepare('UPDATE quizzes SET title = ?, data = ?, updated = ? WHERE id = ? AND user_id = ?'),
-  dropQuiz: db.prepare('DELETE FROM quizzes WHERE id = ? AND user_id = ?'),
-};
-setInterval(() => q.dropOldSessions.run(Date.now()), 60 * 60 * 1000).unref();
+setInterval(() => store.dropOldSessions().catch(() => {}), 60 * 60 * 1000).unref();
 
 // ---------- passwords and sessions ----------
 
@@ -66,13 +34,13 @@ function tokenFrom(cookieHeader) {
   }
   return null;
 }
-function userFromCookie(cookieHeader) {
+async function userFromCookie(cookieHeader) {
   const token = tokenFrom(cookieHeader);
-  return (token && q.session.get(sha(token), Date.now())) || null;
+  return token ? store.session(sha(token)) : null;
 }
-function startSession(req, res, userId) {
+async function startSession(req, res, userId) {
   const token = crypto.randomBytes(32).toString('hex');
-  q.addSession.run(sha(token), userId, Date.now() + SESSION_MS);
+  await store.addSession(sha(token), userId, Date.now() + SESSION_MS);
   const secure = req.secure || req.headers['x-forwarded-proto'] === 'https';
   res.setHeader('Set-Cookie', `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MS / 1000}${secure ? '; Secure' : ''}`);
 }
@@ -115,15 +83,15 @@ const quizOut = (row) => ({ id: row.id, title: row.title, questions: JSON.parse(
 
 const router = express.Router();
 router.use(express.json({ limit: '1mb' }));
-router.use((req, res, next) => {
-  res.setHeader('Cache-Control', 'no-store');
-  req.user = userFromCookie(req.headers.cookie);
-  next();
-});
-const wrap = (fn) => (req, res) => fn(req, res).catch((e) => {
+const wrap = (fn) => (req, res, next) => fn(req, res, next).catch((e) => {
   console.error(e);
   res.status(500).json({ error: 'Something went wrong. Try again.' });
 });
+router.use(wrap(async (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  req.user = await userFromCookie(req.headers.cookie);
+  next();
+}));
 const needUser = (req, res, next) => (req.user ? next() : res.status(401).json({ error: 'Please log in.' }));
 const text = (v) => (typeof v === 'string' ? v : '');
 
@@ -135,9 +103,9 @@ router.post('/signup', wrap(async (req, res) => {
   if (!name) return res.status(400).json({ error: 'Type your name.' });
   if (email.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ error: 'Type a valid email address.' });
   if (password.length < 8 || password.length > 200) return res.status(400).json({ error: 'The password needs at least 8 characters.' });
-  if (q.userByEmail.get(email)) return res.status(409).json({ error: 'An account with this email already exists. Log in instead.' });
-  const info = q.addUser.run(email, name, await hashPassword(password), Date.now());
-  startSession(req, res, Number(info.lastInsertRowid));
+  if (await store.userByEmail(email)) return res.status(409).json({ error: 'An account with this email already exists. Log in instead.' });
+  const id = await store.addUser(email, name, await hashPassword(password));
+  await startSession(req, res, id);
   res.json({ user: { name, email } });
 }));
 
@@ -145,43 +113,44 @@ router.post('/login', wrap(async (req, res) => {
   const email = text(req.body.email).trim().toLowerCase();
   const password = text(req.body.password).slice(0, 200);
   if (tooMany(`login|${req.ip}|${email}`, 10, 15 * 60 * 1000)) return res.status(429).json({ error: 'Too many tries. Wait 15 minutes and try again.' });
-  const user = q.userByEmail.get(email);
+  const user = await store.userByEmail(email);
   const ok = await checkPassword(password, user ? user.pass : DUMMY);
   if (!user || !ok) return res.status(401).json({ error: 'The email or password is wrong.' });
-  startSession(req, res, user.id);
+  await startSession(req, res, user.id);
   res.json({ user: { name: user.name, email: user.email } });
 }));
 
-router.post('/logout', (req, res) => {
+router.post('/logout', wrap(async (req, res) => {
   const token = tokenFrom(req.headers.cookie);
-  if (token) q.dropSession.run(sha(token));
+  if (token) await store.dropSession(sha(token));
   res.setHeader('Set-Cookie', `${COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`);
   res.json({ ok: true });
-});
+}));
 
 router.get('/me', needUser, (req, res) => res.json({ user: { name: req.user.name, email: req.user.email } }));
 
-router.get('/quizzes', needUser, (req, res) => res.json({ quizzes: q.quizzes.all(req.user.id).map(quizOut) }));
+router.get('/quizzes', needUser, wrap(async (req, res) => res.json({ quizzes: (await store.quizzes(req.user.id)).map(quizOut) })));
 
-router.post('/quizzes', needUser, (req, res) => {
+router.post('/quizzes', needUser, wrap(async (req, res) => {
   const quiz = cleanStoredQuiz(req.body);
   if (!quiz) return res.status(400).json({ error: 'This quiz could not be saved. Check the title and questions.' });
-  if (q.countQuizzes.get(req.user.id).n >= 500) return res.status(400).json({ error: 'You have reached 500 quizzes. Delete one first.' });
-  const info = q.addQuiz.run(req.user.id, quiz.title, JSON.stringify(quiz.questions), Date.now());
-  res.json({ quiz: { id: Number(info.lastInsertRowid), ...quiz } });
-});
+  if ((await store.countQuizzes(req.user.id)) >= 500) return res.status(400).json({ error: 'You have reached 500 quizzes. Delete one first.' });
+  const id = await store.addQuiz(req.user.id, quiz.title, JSON.stringify(quiz.questions));
+  res.json({ quiz: { id, ...quiz } });
+}));
 
-router.put('/quizzes/:id', needUser, (req, res) => {
+router.put('/quizzes/:id', needUser, wrap(async (req, res) => {
   const quiz = cleanStoredQuiz(req.body);
   if (!quiz) return res.status(400).json({ error: 'This quiz could not be saved. Check the title and questions.' });
-  const info = q.setQuiz.run(quiz.title, JSON.stringify(quiz.questions), Date.now(), Number(req.params.id) || 0, req.user.id);
-  if (!info.changes) return res.status(404).json({ error: 'This quiz no longer exists.' });
-  res.json({ quiz: { id: Number(req.params.id), ...quiz } });
-});
+  const id = Number.parseInt(req.params.id, 10) || 0;
+  const changed = await store.setQuiz(id, req.user.id, quiz.title, JSON.stringify(quiz.questions));
+  if (!changed) return res.status(404).json({ error: 'This quiz no longer exists.' });
+  res.json({ quiz: { id, ...quiz } });
+}));
 
-router.delete('/quizzes/:id', needUser, (req, res) => {
-  q.dropQuiz.run(Number(req.params.id) || 0, req.user.id);
+router.delete('/quizzes/:id', needUser, wrap(async (req, res) => {
+  await store.dropQuiz(Number.parseInt(req.params.id, 10) || 0, req.user.id);
   res.json({ ok: true });
-});
+}));
 
-module.exports = { router, userFromCookie };
+module.exports = { router, userFromCookie, store };
