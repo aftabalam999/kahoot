@@ -12,13 +12,38 @@
     <div class="brand">Quiz<span>Rush</span></div>
     <div class="row">
       <span id="conn" class="muted" hidden>Reconnecting…</span>
-      <span class="muted">Teacher</span>
-      <a href="/?role=choose" class="muted">Change role</a>
+      <span class="muted" id="who"></span>
+      <button class="ghost small" id="logoutBtn" hidden>Log out</button>
+      <a href="/?role=choose" class="muted" id="roleLink">Change role</a>
     </div>
   </div>
 
+  <!-- Log in / sign up -->
+  <section id="v-auth" class="stack" style="max-width:440px;margin:0 auto" hidden>
+    <h1 id="authTitle">Teacher log in</h1>
+    <form id="authForm" class="stack">
+      <div id="nameRow" hidden>
+        <label for="aName">Your name</label>
+        <input id="aName" type="text" maxlength="50" autocomplete="name">
+      </div>
+      <div>
+        <label for="aEmail">Email</label>
+        <input id="aEmail" type="email" maxlength="200" autocomplete="email" required>
+      </div>
+      <div>
+        <label for="aPass">Password</label>
+        <input id="aPass" type="password" minlength="8" maxlength="200" autocomplete="current-password" required>
+        <div class="muted" id="passHint" style="font-size:.85rem;margin-top:6px" hidden>At least 8 characters.</div>
+      </div>
+      <p class="error" id="authError" role="alert"></p>
+      <button class="big" type="submit" id="authSubmit" style="width:100%">Log in</button>
+    </form>
+    <p class="muted center"><span id="authSwitchText">New here?</span> <button class="ghost small" id="authSwitch" type="button">Create a teacher account</button></p>
+    <p class="muted center">Free for every teacher. No ads, no paid plans.</p>
+  </section>
+
   <!-- My quizzes -->
-  <section id="v-library" class="stack">
+  <section id="v-library" class="stack" hidden>
     <div class="row spread">
       <h1>My quizzes</h1>
       <div class="row">
@@ -27,7 +52,7 @@
         <button id="newBtn">+ New quiz</button>
       </div>
     </div>
-    <p class="muted">Quizzes are saved in this browser on this device. Use Export to keep a copy or move one to another computer.</p>
+    <p class="muted">Your quizzes are saved to your account, so you can open them on any device. Export gives you a copy as a file.</p>
     <p class="error" id="libError"></p>
     <div id="quizList" class="stack"></div>
   </section>

@@ -11,8 +11,13 @@ const GAME_TTL_MS = 3 * 60 * 60 * 1000; // a game is dropped 3 hours after it wa
 const ENDED_TTL_MS = 15 * 60 * 1000;
 const MAX_PLAYERS = 1000; // only a guard against abuse; a class of 70 is far below it
 
+const auth = require('./auth');
+
 const app = express();
+// Set TRUST_PROXY=1 on a host that sits behind a proxy (Render, Railway), so login limits see the real visitor address
+if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/api', auth.router);
 app.get('/healthz', (req, res) => res.send('ok'));
 
 const server = http.createServer(app);
@@ -206,6 +211,11 @@ function syncHost(g, socket) {
 
 // ---------- sockets ----------
 
+io.use((socket, next) => {
+  socket.data.user = auth.userFromCookie(socket.handshake.headers.cookie);
+  next();
+});
+
 io.on('connection', (socket) => {
   const hostGame = () => {
     const g = games.get(socket.data.hostPin);
@@ -215,6 +225,7 @@ io.on('connection', (socket) => {
 
   socket.on('host:create', async (data, ack) => {
     ack = fn(ack);
+    if (!socket.data.user) return ack({ ok: false, error: 'Log in as a teacher to start a game.' });
     const quiz = cleanQuiz(data && data.quiz);
     if (!quiz) return ack({ ok: false, error: 'This quiz is not complete. Check every question has text, at least two options and a correct answer.' });
     const pin = newPin();

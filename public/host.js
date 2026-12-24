@@ -13,29 +13,91 @@ const STORE = 'quizrush.quizzes';
 const SESSION = 'quizrush.host';
 const TIMES = [10, 20, 30, 45, 60, 90, 120];
 
-const socket = io();
-let quizzes = load();
+const socket = io({ autoConnect: false }); // connects after log in, so the server knows the teacher
+let quizzes = [];
 let draft = null;
 let stopTimer = () => {};
 let finalData = null;
 
-function load() {
+async function api(method, url, body) {
+  let res;
   try {
-    const v = JSON.parse(localStorage.getItem(STORE) || '[]');
-    return Array.isArray(v) ? v : [];
+    res = await fetch(url, { method, headers: body ? { 'Content-Type': 'application/json' } : {}, body: body ? JSON.stringify(body) : undefined });
   } catch {
-    return [];
+    throw new Error('No connection. Check the internet and try again.');
   }
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && !/\/api\/(login|signup|me)$/.test(url)) showAuth();
+  if (!res.ok) throw new Error(data.error || 'Something went wrong. Try again.');
+  return data;
 }
-function persist() {
-  localStorage.setItem(STORE, JSON.stringify(quizzes));
+
+// ---------- log in ----------
+
+let signup = false;
+function setAuthMode(isSignup) {
+  signup = isSignup;
+  $('#authTitle').textContent = signup ? 'Create a teacher account' : 'Teacher log in';
+  $('#authSubmit').textContent = signup ? 'Create account' : 'Log in';
+  $('#authSwitchText').textContent = signup ? 'Already have an account?' : 'New here?';
+  $('#authSwitch').textContent = signup ? 'Log in' : 'Create a teacher account';
+  $('#nameRow').hidden = !signup;
+  $('#passHint').hidden = !signup;
+  $('#aName').required = signup;
+  $('#aPass').autocomplete = signup ? 'new-password' : 'current-password';
+  $('#authError').textContent = '';
+}
+function showAuth() {
+  socket.disconnect();
+  sessionStorage.removeItem(SESSION);
+  $('#who').textContent = '';
+  $('#logoutBtn').hidden = true;
+  $('#aPass').value = '';
+  setAuthMode(false);
+  show('auth');
+}
+$('#authSwitch').onclick = () => setAuthMode(!signup);
+$('#authForm').onsubmit = async (e) => {
+  e.preventDefault();
+  $('#authSubmit').disabled = true;
+  try {
+    const body = { email: $('#aEmail').value, password: $('#aPass').value };
+    if (signup) body.name = $('#aName').value;
+    const { user } = await api('POST', signup ? '/api/signup' : '/api/login', body);
+    await enterApp(user);
+  } catch (err) {
+    $('#authError').textContent = err.message;
+  }
+  $('#authSubmit').disabled = false;
+};
+$('#logoutBtn').onclick = async () => {
+  socket.emit('host:close');
+  await api('POST', '/api/logout').catch(() => {});
+  showAuth();
+};
+
+async function enterApp(user) {
+  $('#who').textContent = user.name;
+  $('#logoutBtn').hidden = false;
+  $('#aPass').value = '';
+  // Quizzes made before accounts existed were kept in this browser: move them into the account once
+  try {
+    const old = JSON.parse(localStorage.getItem(STORE) || '[]');
+    if (Array.isArray(old) && old.length) {
+      for (const q of old) await api('POST', '/api/quizzes', { title: q.title || 'Untitled quiz', questions: q.questions });
+      localStorage.removeItem(STORE);
+    }
+  } catch {}
+  quizzes = (await api('GET', '/api/quizzes')).quizzes;
+  renderLibrary();
+  show('library');
+  socket.connect();
 }
 function show(name) {
   for (const s of document.querySelectorAll('section')) s.hidden = s.id !== 'v-' + name;
   if (name !== 'question') stopTimer();
   window.scrollTo(0, 0);
 }
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const blankQ = () => ({ text: '', options: ['', '', '', ''], correct: 0, time: 20 });
 
 // ---------- library ----------
@@ -59,11 +121,15 @@ function renderLibrary() {
     const exp = el('button', 'ghost', 'Export');
     exp.onclick = () => download(`${(q.title || 'quiz').replace(/[^\w-]+/g, '_')}.json`, JSON.stringify({ title: q.title, questions: q.questions }, null, 2), 'application/json');
     const del = el('button', 'danger', 'Delete');
-    del.onclick = () => {
+    del.onclick = async () => {
       if (!confirm(`Delete “${q.title}”? This cannot be undone.`)) return;
-      quizzes = quizzes.filter((x) => x.id !== q.id);
-      persist();
-      renderLibrary();
+      try {
+        await api('DELETE', `/api/quizzes/${q.id}`);
+        quizzes = quizzes.filter((x) => x.id !== q.id);
+        renderLibrary();
+      } catch (err) {
+        $('#libError').textContent = err.message;
+      }
     };
     btns.append(host, edit, exp, del);
     item.append(info, btns);
@@ -93,8 +159,14 @@ $('#importFile').onchange = async (e) => {
       const correct = Number.isInteger(q.correct) && q.correct >= 0 && q.correct < 4 ? q.correct : 0;
       return { text: String(q.text || '').slice(0, 300), options, correct, time: Number(q.time) || 20 };
     });
-    quizzes.unshift({ id: uid(), title: String(data.title || 'Imported quiz').slice(0, 100), questions });
-    persist();
+    let saved;
+    try {
+      saved = await api('POST', '/api/quizzes', { title: String(data.title || 'Imported quiz').slice(0, 100), questions });
+    } catch (err) {
+      $('#libError').textContent = err.message;
+      return;
+    }
+    quizzes.unshift(saved.quiz);
     renderLibrary();
     $('#libError').textContent = '';
   } catch {
@@ -190,16 +262,25 @@ function problem(quiz) {
   return '';
 }
 
-$('#saveBtn').onclick = () => {
+$('#saveBtn').onclick = async () => {
   const msg = problem(draft);
   $('#editError').textContent = msg;
   if (msg) return;
-  draft.title = draft.title.trim();
-  if (draft.id) quizzes = quizzes.map((q) => (q.id === draft.id ? draft : q));
-  else quizzes.unshift({ ...draft, id: uid() });
-  persist();
-  renderLibrary();
-  show('library');
+  $('#saveBtn').disabled = true;
+  try {
+    const body = { title: draft.title.trim(), questions: draft.questions };
+    if (draft.id) {
+      const { quiz } = await api('PUT', `/api/quizzes/${draft.id}`, body);
+      quizzes = quizzes.map((q) => (q.id === quiz.id ? quiz : q));
+    } else {
+      quizzes.unshift((await api('POST', '/api/quizzes', body)).quiz);
+    }
+    renderLibrary();
+    show('library');
+  } catch (err) {
+    $('#editError').textContent = err.message;
+  }
+  $('#saveBtn').disabled = false;
 };
 
 // ---------- hosting ----------
@@ -359,7 +440,6 @@ socket.on('connect', () => {
   socket.emit('host:rejoin', s, (res) => {
     if (!res.ok) {
       sessionStorage.removeItem(SESSION);
-      show('library');
       return;
     }
     if (res.state === 'lobby') enterLobby(res);
@@ -368,4 +448,6 @@ socket.on('connect', () => {
 });
 socket.on('disconnect', () => ($('#conn').hidden = false));
 
-renderLibrary();
+api('GET', '/api/me')
+  .then(({ user }) => enterApp(user))
+  .catch(() => showAuth());

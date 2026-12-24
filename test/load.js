@@ -17,8 +17,39 @@ const emit = (s, ev, data) => new Promise((res) => s.emit(ev, data, res));
 const once = (s, ev) => new Promise((res) => s.once(ev, res));
 const connect = () => new Promise((res) => { const s = io(URL, { transports: ['websocket'] }); s.on('connect', () => res(s)); });
 
+const call = async (method, path, body, cookie) => {
+  const res = await fetch(URL + path, { method, headers: { 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const set = res.headers.getSetCookie()[0];
+  return { status: res.status, data: await res.json(), cookie: set ? set.split(';')[0] : null };
+};
+
 (async () => {
-  const host = await connect();
+  // Accounts: sign up, log in, and quizzes that only their owner can touch
+  const email = `load-${Date.now()}@example.test`;
+  const password = 'test-' + Math.random().toString(36).slice(2) + '-pw';
+  assert.strictEqual((await call('GET', '/api/quizzes')).status, 401, 'quizzes need a login');
+  assert.strictEqual((await call('POST', '/api/signup', { name: 'T', email, password: 'short' })).status, 400, 'short password refused');
+  const up = await call('POST', '/api/signup', { name: 'Test Teacher', email, password });
+  assert.strictEqual(up.status, 200);
+  assert.strictEqual((await call('POST', '/api/signup', { name: 'T', email, password })).status, 409, 'same email refused');
+  assert.strictEqual((await call('POST', '/api/login', { email, password: password + 'x' })).status, 401, 'wrong password refused');
+  const login = await call('POST', '/api/login', { email, password });
+  assert.ok(login.cookie, 'login gives a session');
+  const stored = { title: 'Saved quiz', questions: [{ text: 'Q', options: ['a', 'b', '', ''], correct: 0, time: 20 }] };
+  const made = await call('POST', '/api/quizzes', stored, login.cookie);
+  assert.strictEqual(made.status, 200);
+  const other = await call('POST', '/api/signup', { name: 'Other', email: 'o-' + email, password });
+  assert.strictEqual((await call('PUT', `/api/quizzes/${made.data.quiz.id}`, stored, other.cookie)).status, 404, "another teacher cannot change it");
+  await call('DELETE', `/api/quizzes/${made.data.quiz.id}`, null, other.cookie);
+  assert.strictEqual((await call('GET', '/api/quizzes', null, login.cookie)).data.quizzes.length, 1, "another teacher cannot delete it");
+  assert.strictEqual((await call('GET', '/api/quizzes', null, other.cookie)).data.quizzes.length, 0, "another teacher cannot see it");
+  await call('POST', '/api/logout', null, other.cookie);
+  assert.strictEqual((await call('GET', '/api/me', null, other.cookie)).status, 401, 'logout ends the session');
+
+  const anon = await connect();
+  assert.strictEqual((await emit(anon, 'host:create', { quiz, origin: URL })).ok, false, 'starting a game needs a login');
+  anon.disconnect();
+  const host = await new Promise((res) => { const s = io(URL, { transports: ['websocket'], extraHeaders: { cookie: login.cookie } }); s.on('connect', () => res(s)); });
   assert.strictEqual((await emit(host, 'host:create', { quiz: { title: 'x', questions: [] }, origin: URL })).ok, false, 'empty quiz refused');
   const game = await emit(host, 'host:create', { quiz, origin: URL });
   assert.ok(game.ok && /^\d{6}$/.test(game.pin) && game.qr.startsWith('data:image/png'));
