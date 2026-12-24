@@ -1,5 +1,6 @@
 // Turns a CSV file into quiz questions. Used by the quiz editor, and by the test in Node.
 // Columns, in this order: question, option A, option B, option C, option D, correct, time (seconds).
+// The time column is optional: a row without a time gets 20 seconds.
 (function (root) {
   const TEMPLATE =
     'question,option A,option B,option C,option D,correct,time\n' +
@@ -80,7 +81,7 @@
       const qText = (cells[0] || '').slice(0, 300);
       const options = [1, 2, 3, 4].map((i) => (cells[i] || '').slice(0, 120));
       const correct = correctIndex(cells[5] || '', options);
-      const seconds = Number(cells[6]);
+      const seconds = parseFloat(cells[6]); // empty, missing or not a number: 20 seconds
       if (!qText) errors.push(`Row ${n}: the question is empty.`);
       else if (options.filter(Boolean).length < 2) errors.push(`Row ${n}: needs at least two options.`);
       else if (correct < 0) errors.push(`Row ${n}: the correct column must be A, B, C or D${cells[5] ? ` (found “${cells[5].slice(0, 20)}”)` : ' (it is empty)'}.`);

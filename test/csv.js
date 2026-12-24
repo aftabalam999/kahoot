@@ -33,5 +33,11 @@ assert.strictEqual(r.questions.length, 1);
 assert.strictEqual(r.errors.length, 5);
 assert.ok(r.errors[0].startsWith('Row 2:') && r.errors[4].startsWith('Row 6:'), r.errors.join(' | '));
 
+// No time: 20 seconds. Covers an empty cell, no time column at all, a header without time, and words instead of a number
+for (const csv of ['Q?,a,b,c,d,A,', 'Q?,a,b,c,d,A', 'question,option A,option B,option C,option D,correct\nQ?,a,b,c,d,A', 'Q?,a,b,c,d,A,fast', 'Q?,a,b,c,d,A,0']) {
+  assert.strictEqual(questionsFromCsv(csv).questions[0].time, 20, csv);
+}
+assert.strictEqual(questionsFromCsv('Q?,a,b,c,d,A,30 sec').questions[0].time, 30);
+
 assert.deepStrictEqual(questionsFromCsv(''), { questions: [], errors: [] });
 console.log('OK: CSV import');
