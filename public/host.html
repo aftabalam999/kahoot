@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QuizRush – Presenter</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">Quiz<span>Rush</span></div>
+    <div class="row">
+      <span id="conn" class="muted" hidden>Reconnecting…</span>
+      <a href="/" class="muted">Join a game instead</a>
+    </div>
+  </div>
+
+  <!-- My quizzes -->
+  <section id="v-library" class="stack">
+    <div class="row spread">
+      <h1>My quizzes</h1>
+      <div class="row">
+        <button class="ghost" id="importBtn">Import quiz file</button>
+        <input type="file" id="importFile" accept=".json,application/json" hidden>
+        <button id="newBtn">+ New quiz</button>
+      </div>
+    </div>
+    <p class="muted">Quizzes are saved in this browser on this device. Use Export to keep a copy or move one to another computer.</p>
+    <p class="error" id="libError"></p>
+    <div id="quizList" class="stack"></div>
+  </section>
+
+  <!-- Editor -->
+  <section id="v-editor" class="stack" hidden>
+    <div class="row spread">
+      <h1>Edit quiz</h1>
+      <button class="ghost" id="backBtn">← Back without saving</button>
+    </div>
+    <div>
+      <label for="title">Quiz title</label>
+      <input id="title" type="text" maxlength="100" placeholder="e.g. Chapter 3 revision">
+    </div>
+    <div id="questions" class="stack"></div>
+    <div class="sticky">
+      <p class="error" id="editError"></p>
+      <div class="row">
+        <button class="ghost" id="addQ">+ Add question</button>
+        <button id="saveBtn">Save quiz</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Lobby -->
+  <section id="v-lobby" class="stack" hidden>
+    <div class="card lobby">
+      <div class="stack">
+        <div>
+          <div class="muted">Open this on your phone</div>
+          <div class="site" id="site"></div>
+        </div>
+        <div>
+          <div class="muted">and type the game PIN</div>
+          <div class="pin" id="pin"></div>
+        </div>
+        <div class="muted">or scan the QR code with your camera</div>
+      </div>
+      <img id="qr" class="qr" alt="QR code to join the game">
+    </div>
+    <div class="row spread">
+      <h2><span id="count">0</span> joined</h2>
+      <div class="row">
+        <button class="ghost" id="closeBtn">Cancel game</button>
+        <button class="big" id="startBtn" disabled>Start</button>
+      </div>
+    </div>
+    <p class="muted">Click a name to remove that player.</p>
+    <div id="chips" class="chips"></div>
+  </section>
+
+  <!-- Question -->
+  <section id="v-question" hidden>
+    <div class="muted center" id="qNum"></div>
+    <div class="qtext" id="qText"></div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="stats">
+      <span><span id="answered">0</span> of <span id="playersN">0</span> answered</span>
+      <span class="clock" id="clock"></span>
+      <button class="ghost small" id="skipBtn">End question now</button>
+    </div>
+    <div class="grid" id="tiles"></div>
+  </section>
+
+  <!-- Reveal -->
+  <section id="v-reveal" class="stack" hidden>
+    <div class="muted center" id="rNum"></div>
+    <div class="qtext" id="rText"></div>
+    <div class="grid" id="rTiles"></div>
+    <div class="row spread">
+      <h2>Top players</h2>
+      <button class="big" id="nextBtn">Next question</button>
+    </div>
+    <ol class="board" id="rBoard"></ol>
+  </section>
+
+  <!-- Final -->
+  <section id="v-final" class="stack" hidden>
+    <h1 class="center">Final results</h1>
+    <p class="muted center" id="fTitle"></p>
+    <ol class="board" id="fBoard"></ol>
+    <div class="row">
+      <button id="doneBtn">Back to my quizzes</button>
+      <button class="ghost" id="csvBtn">Download results (CSV)</button>
+    </div>
+  </section>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/host.js"></script>
+</body>
+</html>

@@ -1,0 +1,368 @@
+const $ = (s) => document.querySelector(s);
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const LETTERS = ['A', 'B', 'C', 'D'];
+const STORE = 'quizrush.quizzes';
+const SESSION = 'quizrush.host';
+const TIMES = [10, 20, 30, 45, 60, 90, 120];
+
+const socket = io();
+let quizzes = load();
+let draft = null;
+let stopTimer = () => {};
+let finalData = null;
+
+function load() {
+  try {
+    const v = JSON.parse(localStorage.getItem(STORE) || '[]');
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+function persist() {
+  localStorage.setItem(STORE, JSON.stringify(quizzes));
+}
+function show(name) {
+  for (const s of document.querySelectorAll('section')) s.hidden = s.id !== 'v-' + name;
+  if (name !== 'question') stopTimer();
+  window.scrollTo(0, 0);
+}
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const blankQ = () => ({ text: '', options: ['', '', '', ''], correct: 0, time: 20 });
+
+// ---------- library ----------
+
+function renderLibrary() {
+  const list = $('#quizList');
+  list.replaceChildren();
+  if (!quizzes.length) {
+    list.append(el('div', 'card muted', 'No quizzes yet. Press “New quiz” to make your first one.'));
+    return;
+  }
+  for (const q of quizzes) {
+    const item = el('div', 'card quiz-item');
+    const info = el('div');
+    info.append(el('h3', '', q.title || 'Untitled quiz'), el('div', 'muted', `${q.questions.length} question${q.questions.length === 1 ? '' : 's'}`));
+    const btns = el('div', 'row');
+    const host = el('button', '', 'Start game');
+    host.onclick = () => hostQuiz(q);
+    const edit = el('button', 'ghost', 'Edit');
+    edit.onclick = () => openEditor(q);
+    const exp = el('button', 'ghost', 'Export');
+    exp.onclick = () => download(`${(q.title || 'quiz').replace(/[^\w-]+/g, '_')}.json`, JSON.stringify({ title: q.title, questions: q.questions }, null, 2), 'application/json');
+    const del = el('button', 'danger', 'Delete');
+    del.onclick = () => {
+      if (!confirm(`Delete “${q.title}”? This cannot be undone.`)) return;
+      quizzes = quizzes.filter((x) => x.id !== q.id);
+      persist();
+      renderLibrary();
+    };
+    btns.append(host, edit, exp, del);
+    item.append(info, btns);
+    list.append(item);
+  }
+}
+
+function download(name, text, type) {
+  const a = el('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+$('#newBtn').onclick = () => openEditor(null);
+$('#importBtn').onclick = () => $('#importFile').click();
+$('#importFile').onchange = async (e) => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data.questions) || !data.questions.length) throw new Error();
+    const questions = data.questions.map((q) => {
+      const options = [0, 1, 2, 3].map((i) => String((q.options || [])[i] || '').slice(0, 120));
+      const correct = Number.isInteger(q.correct) && q.correct >= 0 && q.correct < 4 ? q.correct : 0;
+      return { text: String(q.text || '').slice(0, 300), options, correct, time: Number(q.time) || 20 };
+    });
+    quizzes.unshift({ id: uid(), title: String(data.title || 'Imported quiz').slice(0, 100), questions });
+    persist();
+    renderLibrary();
+    $('#libError').textContent = '';
+  } catch {
+    $('#libError').textContent = 'That file is not a quiz exported from QuizRush.';
+  }
+};
+
+// ---------- editor ----------
+
+function openEditor(quiz) {
+  draft = quiz ? JSON.parse(JSON.stringify(quiz)) : { id: null, title: '', questions: [blankQ()] };
+  $('#title').value = draft.title;
+  $('#editError').textContent = '';
+  renderQuestions();
+  show('editor');
+}
+
+function renderQuestions() {
+  const box = $('#questions');
+  box.replaceChildren();
+  draft.questions.forEach((q, qi) => {
+    const card = el('div', 'card qcard stack');
+    const head = el('div', 'qhead');
+    head.append(el('h3', '', `Question ${qi + 1}`));
+    const right = el('div', 'row');
+    const time = el('select');
+    time.setAttribute('aria-label', 'Time to answer');
+    for (const t of TIMES) {
+      const o = el('option', '', `${t} seconds`);
+      o.value = t;
+      time.append(o);
+    }
+    time.value = TIMES.includes(q.time) ? q.time : 20;
+    time.onchange = () => (q.time = Number(time.value));
+    const del = el('button', 'danger small', 'Remove');
+    del.disabled = draft.questions.length === 1;
+    del.onclick = () => {
+      draft.questions.splice(qi, 1);
+      renderQuestions();
+    };
+    right.append(time, del);
+    head.append(right);
+
+    const text = el('textarea');
+    text.maxLength = 300;
+    text.placeholder = 'Type the question';
+    text.setAttribute('aria-label', `Question ${qi + 1} text`);
+    text.value = q.text;
+    text.oninput = () => (q.text = text.value);
+    card.append(head, text);
+
+    q.options.forEach((opt, oi) => {
+      const row = el('div', 'opt');
+      const input = el('input');
+      input.type = 'text';
+      input.maxLength = 120;
+      input.placeholder = oi < 2 ? `Option ${LETTERS[oi]}` : `Option ${LETTERS[oi]} (optional)`;
+      input.setAttribute('aria-label', `Question ${qi + 1} option ${LETTERS[oi]}`);
+      input.value = opt;
+      input.oninput = () => (q.options[oi] = input.value);
+      const pick = el('label', 'pick');
+      const radio = el('input');
+      radio.type = 'radio';
+      radio.name = `correct-${qi}`;
+      radio.checked = q.correct === oi;
+      radio.onchange = () => (q.correct = oi);
+      pick.append(radio, document.createTextNode('Correct'));
+      row.append(el('span', `letter o${oi}`, LETTERS[oi]), input, pick);
+      card.append(row);
+    });
+    box.append(card);
+  });
+}
+
+$('#title').oninput = (e) => (draft.title = e.target.value);
+$('#addQ').onclick = () => {
+  draft.questions.push(blankQ());
+  renderQuestions();
+  $('#questions').lastElementChild.scrollIntoView({ behavior: 'smooth' });
+};
+$('#backBtn').onclick = () => show('library');
+
+// Returns a message for the first problem found, or '' when the quiz can be played.
+function problem(quiz) {
+  if (!quiz.title.trim()) return 'Give the quiz a title.';
+  for (let i = 0; i < quiz.questions.length; i++) {
+    const q = quiz.questions[i];
+    const n = i + 1;
+    if (!q.text.trim()) return `Question ${n} has no text.`;
+    if (q.options.filter((o) => o.trim()).length < 2) return `Question ${n} needs at least two options.`;
+    if (!q.options[q.correct].trim()) return `Question ${n}: the option marked correct is empty.`;
+  }
+  return '';
+}
+
+$('#saveBtn').onclick = () => {
+  const msg = problem(draft);
+  $('#editError').textContent = msg;
+  if (msg) return;
+  draft.title = draft.title.trim();
+  if (draft.id) quizzes = quizzes.map((q) => (q.id === draft.id ? draft : q));
+  else quizzes.unshift({ ...draft, id: uid() });
+  persist();
+  renderLibrary();
+  show('library');
+};
+
+// ---------- hosting ----------
+
+function hostQuiz(quiz) {
+  const msg = problem(quiz);
+  if (msg) {
+    $('#libError').textContent = `“${quiz.title}” cannot start yet: ${msg}`;
+    return;
+  }
+  // Empty options are dropped, so the correct index has to be worked out again
+  const questions = quiz.questions.map((q) => {
+    const kept = q.options.map((o, i) => ({ o: o.trim(), i })).filter((x) => x.o);
+    return { text: q.text.trim(), options: kept.map((x) => x.o), correct: kept.findIndex((x) => x.i === q.correct), time: q.time };
+  });
+  socket.emit('host:create', { quiz: { title: quiz.title, questions }, origin: location.origin }, (res) => {
+    if (!res.ok) {
+      $('#libError').textContent = res.error;
+      return;
+    }
+    $('#libError').textContent = '';
+    sessionStorage.setItem(SESSION, JSON.stringify({ pin: res.pin, hostKey: res.hostKey }));
+    enterLobby(res);
+  });
+}
+
+function enterLobby(res) {
+  $('#pin').textContent = res.pin.slice(0, 3) + ' ' + res.pin.slice(3);
+  $('#site').textContent = res.site;
+  $('#qr').src = res.qr || '';
+  $('#qr').hidden = !res.qr;
+  renderPlayers([]);
+  show('lobby');
+}
+
+function renderPlayers(players) {
+  $('#count').textContent = players.length;
+  $('#startBtn').disabled = players.length === 0;
+  const chips = $('#chips');
+  chips.replaceChildren();
+  for (const p of players) {
+    const c = el('button', 'chip' + (p.connected ? '' : ' off'), p.name);
+    c.title = 'Remove this player';
+    c.onclick = () => {
+      if (confirm(`Remove ${p.name} from the game?`)) socket.emit('host:kick', { id: p.id });
+    };
+    chips.append(c);
+  }
+}
+
+function leaveGame() {
+  sessionStorage.removeItem(SESSION);
+  socket.emit('host:close');
+  renderLibrary();
+  show('library');
+}
+
+$('#startBtn').onclick = () => socket.emit('host:start');
+$('#closeBtn').onclick = leaveGame;
+$('#skipBtn').onclick = () => socket.emit('host:skip');
+$('#nextBtn').onclick = () => socket.emit('host:next');
+$('#doneBtn').onclick = leaveGame;
+$('#csvBtn').onclick = () => {
+  if (!finalData) return;
+  // A leading quote stops spreadsheet apps from running a name as a formula
+  const cell = (v) => {
+    let s = String(v);
+    if (/^[=+\-@]/.test(s)) s = "'" + s;
+    return `"${s.replace(/"/g, '""')}"`;
+  };
+  const rows = [['Rank', 'Name', 'Score', 'Correct', 'Questions'], ...finalData.leaderboard.map((p) => [p.rank, p.name, p.score, p.correct, finalData.total])];
+  download('quiz-results.csv', rows.map((r) => r.map(cell).join(',')).join('\n'), 'text/csv');
+};
+
+function tile(text, i, extraCls) {
+  const t = el('div', `tile o${i} ${extraCls || ''}`);
+  t.append(el('span', 'letter', LETTERS[i]), el('span', '', text));
+  return t;
+}
+
+function startTimer(remaining, duration) {
+  stopTimer();
+  const end = Date.now() + remaining;
+  const tick = () => {
+    const left = Math.max(0, end - Date.now());
+    $('#clock').textContent = Math.ceil(left / 1000);
+    $('#barFill').style.transform = `scaleX(${duration ? left / duration : 0})`;
+  };
+  tick();
+  const id = setInterval(tick, 100);
+  stopTimer = () => clearInterval(id);
+}
+
+socket.on('host:players', ({ players }) => renderPlayers(players));
+
+socket.on('host:question', (q) => {
+  $('#qNum').textContent = `Question ${q.index + 1} of ${q.total}`;
+  $('#qText').textContent = q.text;
+  $('#answered').textContent = q.answered;
+  $('#playersN').textContent = q.players;
+  $('#tiles').replaceChildren(...q.options.map((o, i) => tile(o, i)));
+  show('question');
+  startTimer(q.remaining, q.duration);
+});
+
+socket.on('host:answered', ({ answered, players }) => {
+  $('#answered').textContent = answered;
+  $('#playersN').textContent = players;
+});
+
+socket.on('host:reveal', (r) => {
+  $('#rNum').textContent = `Question ${r.index + 1} of ${r.total}`;
+  $('#rText').textContent = r.text;
+  $('#rTiles').replaceChildren(
+    ...r.options.map((o, i) => {
+      const right = i === r.correct;
+      const t = tile(o, i, right ? 'right' : 'dim');
+      if (right) t.append(el('span', 'mark', '✓'));
+      const c = el('span', 'count', r.counts[i]);
+      c.title = 'Players who chose this';
+      t.append(c);
+      return t;
+    })
+  );
+  board($('#rBoard'), r.leaderboard);
+  $('#nextBtn').textContent = r.isLast ? 'Show final results' : 'Next question';
+  show('reveal');
+});
+
+socket.on('host:final', (f) => {
+  finalData = f;
+  $('#fTitle').textContent = `${f.title} · ${f.leaderboard.length} player${f.leaderboard.length === 1 ? '' : 's'}`;
+  board($('#fBoard'), f.leaderboard, true);
+  show('final');
+});
+
+function board(list, rows, withCorrect) {
+  list.replaceChildren(
+    ...rows.map((p, i) => {
+      const li = el('li', i === 0 ? 'first' : '');
+      li.append(el('span', 'who', `${i + 1}. ${p.name}`), el('span', '', withCorrect ? `${p.score} · ${p.correct} correct` : String(p.score)));
+      return li;
+    })
+  );
+  if (!rows.length) list.append(el('li', '', 'No players'));
+}
+
+// ---------- connection ----------
+
+socket.on('connect', () => {
+  $('#conn').hidden = true;
+  let s = null;
+  try {
+    s = JSON.parse(sessionStorage.getItem(SESSION));
+  } catch {}
+  if (!s) return;
+  socket.emit('host:rejoin', s, (res) => {
+    if (!res.ok) {
+      sessionStorage.removeItem(SESSION);
+      show('library');
+      return;
+    }
+    if (res.state === 'lobby') enterLobby(res);
+    // other states arrive as events straight after this
+  });
+});
+socket.on('disconnect', () => ($('#conn').hidden = false));
+
+renderLibrary();

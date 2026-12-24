@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QuizRush – Join a game</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="phone">
+<div class="wrap narrow">
+  <div class="top">
+    <div class="brand">Quiz<span>Rush</span></div>
+    <span id="conn" class="muted" hidden>Reconnecting…</span>
+  </div>
+
+  <section id="v-join" class="fill stack">
+    <h1>Join a game</h1>
+    <form id="joinForm" class="stack" autocomplete="off">
+      <div>
+        <label for="pin">Game PIN</label>
+        <input id="pin" inputmode="numeric" pattern="[0-9 ]*" maxlength="7" placeholder="6 digits" required>
+      </div>
+      <div>
+        <label for="name">Your name</label>
+        <input id="name" type="text" maxlength="20" placeholder="Name" required>
+      </div>
+      <p class="error" id="joinError" role="alert"></p>
+      <button class="big" type="submit" style="width:100%">Join</button>
+    </form>
+    <p class="muted center">Are you the presenter? <a href="/host.html">Make or start a quiz</a></p>
+  </section>
+
+  <section id="v-lobby" class="fill center stack" hidden>
+    <div class="bigmark">👋</div>
+    <h1>You're in, <span id="lobbyName"></span>!</h1>
+    <p class="muted pulse">Look at the big screen. The game starts soon.</p>
+  </section>
+
+  <section id="v-question" class="fill" hidden>
+    <div class="row spread" style="margin-bottom:10px">
+      <span class="muted" id="qNum"></span>
+      <span class="clock" id="clock"></span>
+    </div>
+    <div class="bar" style="margin-bottom:14px"><i id="barFill"></i></div>
+    <h2 id="qText" style="margin-bottom:16px;overflow-wrap:anywhere"></h2>
+    <div class="answers" id="answers"></div>
+  </section>
+
+  <section id="v-sent" class="fill center stack" hidden>
+    <div class="bigmark">⏳</div>
+    <h1>Answer sent</h1>
+    <p class="muted pulse">Waiting for the others…</p>
+  </section>
+
+  <section id="v-result" class="fill center stack" hidden>
+    <div class="verdict" id="verdict">
+      <div class="bigmark" id="rMark"></div>
+      <h1 id="rTitle"></h1>
+      <div id="rPoints"></div>
+    </div>
+    <p id="rAnswer" class="muted"></p>
+  </section>
+
+  <section id="v-final" class="fill center stack" hidden>
+    <div class="bigmark">🏁</div>
+    <h1>Game over</h1>
+    <div class="card stack">
+      <div>You finished</div>
+      <div class="score" id="fRank"></div>
+      <div id="fDetail" class="muted"></div>
+    </div>
+    <button class="ghost" id="againBtn">Join another game</button>
+  </section>
+
+  <section id="v-gone" class="fill center stack" hidden>
+    <h1 id="goneTitle"></h1>
+    <button id="goneBtn">Join a game</button>
+  </section>
+
+  <div class="footer" id="footer" hidden>
+    <span id="fName"></span>
+    <span id="fScore"></span>
+  </div>
+</div>
+<script src="/socket.io/socket.io.js"></script>
+<script src="/play.js"></script>
+</body>
+</html>
