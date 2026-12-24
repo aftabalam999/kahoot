@@ -68,14 +68,14 @@
       <input id="title" type="text" maxlength="100" placeholder="e.g. Chapter 3 revision">
     </div>
     <div id="questions" class="stack"></div>
-    <p class="muted" style="font-size:.85rem;">CSV columns: question, option A, option B, option C, option D, correct (A, B, C or D), time in seconds. Time is optional: without it a question gets 20 seconds. <button class="ghost small" id="csvTemplate" type="button">Download a sample file</button></p>
+    <p class="muted" style="font-size:.85rem;">To add many questions at once, upload a PDF. Number each question (1. 2. 3.), start each option with A) B) C) D), and add a line like “Answer: B” after it. “Time: 30” is optional: without it a question gets 20 seconds. <a href="/sample-quiz.pdf" download>Download a sample PDF</a></p>
     <div class="sticky">
       <p class="muted" id="editNote" role="status"></p>
       <p class="error" id="editError"></p>
       <div class="row">
         <button class="ghost" id="addQ">+ Add question</button>
-        <button class="ghost" id="csvAddBtn">Add many from CSV file</button>
-        <input type="file" id="csvFile" accept=".csv,text/csv,.txt,.tsv" hidden>
+        <button class="ghost" id="pdfAddBtn">Add many from PDF</button>
+        <input type="file" id="pdfFile" accept=".pdf,application/pdf" hidden>
         <button id="saveBtn">Save quiz</button>
       </div>
     </div>
@@ -145,7 +145,7 @@
   </section>
 </div>
 <script src="/socket.io/socket.io.js"></script>
-<script src="/csv.js"></script>
+<script src="/quiztext.js"></script>
 <script src="/host.js"></script>
 </body>
 </html>

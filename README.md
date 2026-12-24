@@ -17,7 +17,7 @@ On your own computer, phones must be on the same Wi-Fi as the computer. To let p
 ## How a game works
 
 1. The presenter makes a quiz: each question has 2 to 4 options, one marked correct, and a time limit.
-   Many questions can be added at once from a CSV file (a spreadsheet saved as CSV). The columns are: question, option A, option B, option C, option D, correct (A, B, C or D), time in seconds. Time is optional: without it a question gets 20 seconds. The editor has a sample file to download.
+   Many questions can be added at once from a PDF. Number each question (1. 2. 3.), start each option with A) B) C) D), and add a line like "Answer: B" after it, or an answer key at the end. "Time: 30" is optional: without it a question gets 20 seconds. The PDF is read in the teacher's browser and must contain real text; a scanned page cannot be read. The editor has a sample PDF to download.
 2. "Start game" gives a PIN and a QR code. Players type the PIN and a name.
 3. Each question shows on the big screen and on every phone. A correct answer earns 500 to 1000 points; faster is more.
 4. After each question the big screen shows the correct answer, how many chose each option, and the top 5.

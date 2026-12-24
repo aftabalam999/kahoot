@@ -17,6 +17,8 @@ const app = express();
 // Set TRUST_PROXY=1 on a host that sits behind a proxy (Render, Railway), so login limits see the real visitor address
 if (process.env.TRUST_PROXY) app.set('trust proxy', Number(process.env.TRUST_PROXY) || 1);
 app.use(express.static(path.join(__dirname, 'public')));
+// The PDF reader runs in the teacher's browser; these are its two files
+app.use('/vendor/pdfjs', express.static(path.join(__dirname, 'node_modules/pdfjs-dist/legacy/build'), { maxAge: '7d' }));
 app.use('/api', auth.router);
 app.get('/healthz', (req, res) => res.send('ok'));
 

@@ -218,6 +218,11 @@ function renderQuestions() {
     text.value = q.text;
     text.oninput = () => (q.text = text.value);
     card.append(head, text);
+    let note = null;
+    if (q.check) {
+      note = el('p', 'error', 'The PDF did not say which answer is correct. Choose it below.');
+      card.append(note);
+    }
 
     q.options.forEach((opt, oi) => {
       const row = el('div', 'opt');
@@ -232,8 +237,12 @@ function renderQuestions() {
       const radio = el('input');
       radio.type = 'radio';
       radio.name = `correct-${qi}`;
-      radio.checked = q.correct === oi;
-      radio.onchange = () => (q.correct = oi);
+      radio.checked = !q.check && q.correct === oi;
+      radio.onchange = () => {
+        q.correct = oi;
+        delete q.check;
+        if (note) note.remove();
+      };
       pick.append(radio, document.createTextNode('Correct'));
       row.append(el('span', `letter o${oi}`, LETTERS[oi]), input, pick);
       card.append(row);
@@ -250,34 +259,85 @@ $('#addQ').onclick = () => {
 };
 $('#backBtn').onclick = () => show('library');
 
-// Many questions at once from a spreadsheet saved as CSV
-$('#csvTemplate').onclick = () => download('quiz-questions-sample.csv', QuizCsv.TEMPLATE, 'text/csv');
-$('#csvAddBtn').onclick = () => $('#csvFile').click();
-$('#csvFile').onchange = async (e) => {
+// Many questions at once from a PDF. The PDF is read in this browser; the file is not sent to the server.
+async function pdfToText(file) {
+  const pdfjs = await import('/vendor/pdfjs/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
+  const task = pdfjs.getDocument({ data: await file.arrayBuffer() });
+  const doc = await task.promise;
+  let text = '';
+  for (let p = 1; p <= Math.min(doc.numPages, 100); p++) {
+    const page = await doc.getPage(p);
+    const { items } = await page.getTextContent();
+    let line = '';
+    let lastY = null;
+    // Pieces of text on the same height belong to one line
+    for (const it of items) {
+      if (typeof it.str !== 'string') continue;
+      const y = it.transform[5];
+      if (lastY !== null && Math.abs(y - lastY) > 2 && line) {
+        text += line + '\n';
+        line = '';
+      }
+      line += it.str;
+      lastY = y;
+      if (it.hasEOL) {
+        text += line + '\n';
+        line = '';
+      }
+    }
+    text += line + '\n';
+  }
+  if (typeof task.destroy === 'function') Promise.resolve(task.destroy()).catch(() => {}); // frees the PDF's memory
+  return text;
+}
+
+$('#pdfAddBtn').onclick = () => $('#pdfFile').click();
+$('#pdfFile').onchange = async (e) => {
   const file = e.target.files[0];
   e.target.value = '';
   if (!file) return;
-  $('#editNote').textContent = '';
   $('#editError').textContent = '';
-  if (file.size > 2 * 1024 * 1024) {
-    $('#editError').textContent = 'This file is too big. Use a CSV file under 2 MB.';
+  if (file.size > 20 * 1024 * 1024) {
+    $('#editError').textContent = 'This file is too big. Use a PDF under 20 MB.';
     return;
   }
-  const { questions, errors } = QuizCsv.questionsFromCsv(await file.text(), TIMES);
-  // A new quiz starts with one empty question; the file's questions take its place
+  $('#editNote').textContent = `Reading ${file.name}…`;
+  $('#pdfAddBtn').disabled = true;
+  let text;
+  try {
+    text = await pdfToText(file);
+  } catch (err) {
+    console.error(err);
+    $('#editNote').textContent = '';
+    $('#editError').textContent = err && err.name === 'PasswordException' ? 'This PDF is locked with a password. Remove the password and try again.' : 'This file could not be read. Check that it is a PDF.';
+    $('#pdfAddBtn').disabled = false;
+    return;
+  }
+  $('#pdfAddBtn').disabled = false;
+  $('#editNote').textContent = '';
+  if (!text.trim()) {
+    $('#editError').textContent = 'No text was found in this PDF. A scanned or photographed page cannot be read; the PDF must contain real text.';
+    return;
+  }
+  const { questions, errors, unanswered } = QuizText.questionsFromText(text, TIMES);
+  // A new quiz starts with one empty question; the PDF's questions take its place
   const empty = (q) => !q.text.trim() && q.options.every((o) => !o.trim());
   const kept = draft.questions.filter((q) => !empty(q));
-  const room = 200 - kept.length;
-  const added = questions.slice(0, Math.max(0, room));
+  const added = questions.slice(0, Math.max(0, 200 - kept.length));
   if (added.length) {
     draft.questions = kept.concat(added);
     renderQuestions();
-    $('#editNote').textContent = `Added ${added.length} question${added.length === 1 ? '' : 's'} from ${file.name}. Check them, then press Save quiz.`;
+    const need = added.filter((q) => q.check).length;
+    $('#editNote').textContent =
+      `Added ${added.length} question${added.length === 1 ? '' : 's'} from ${file.name}. ` +
+      (need ? `${need} had no answer in the PDF: choose the correct option for ${need === 1 ? 'it' : 'them'}. ` : '') +
+      'Check them, then press Save quiz.';
   }
   const problems = errors.slice(0, 5);
-  if (errors.length > 5) problems.push(`…and ${errors.length - 5} more rows with problems.`);
+  if (errors.length > 5) problems.push(`…and ${errors.length - 5} more questions with problems.`);
   if (questions.length > added.length) problems.push(`${questions.length - added.length} questions were left out: a quiz can have 200 at most.`);
-  if (!questions.length && !errors.length) problems.push('No questions were found in this file.');
+  if (!questions.length && !errors.length) problems.push('No questions were found. Number each question (1. 2. 3.), start each option with A) B) C) D), and add a line like “Answer: B”.');
   $('#editError').textContent = problems.join(' ');
 };
 
@@ -289,6 +349,7 @@ function problem(quiz) {
     const n = i + 1;
     if (!q.text.trim()) return `Question ${n} has no text.`;
     if (q.options.filter((o) => o.trim()).length < 2) return `Question ${n} needs at least two options.`;
+    if (q.check) return `Question ${n}: choose the correct answer.`;
     if (!q.options[q.correct].trim()) return `Question ${n}: the option marked correct is empty.`;
   }
   return '';

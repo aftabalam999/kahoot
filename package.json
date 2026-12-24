@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/csv.js && node test/load.js"
+    "test": "node test/quiztext.js && node test/load.js"
   },
   "engines": {
     "node": ">=22.13"
@@ -13,6 +13,7 @@
   "license": "MIT",
   "dependencies": {
     "express": "^4.21.2",
+    "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "socket.io": "^4.8.1"
