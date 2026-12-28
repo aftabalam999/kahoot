@@ -3,6 +3,32 @@
 const path = require('path');
 const fs = require('fs');
 
+// Tables added after the first version. They use text ids made in Node, so both databases share one definition.
+function extraTables(blob) {
+  return `
+    CREATE TABLE IF NOT EXISTS images (
+      id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, data ${blob} NOT NULL, created BIGINT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS reports (
+      id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, title TEXT NOT NULL, played BIGINT NOT NULL, players INTEGER NOT NULL, data TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS reports_user ON reports (user_id, played);
+    CREATE TABLE IF NOT EXISTS homework (
+      id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, title TEXT NOT NULL, quiz TEXT NOT NULL, deadline BIGINT, created BIGINT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS homework_user ON homework (user_id);
+    CREATE TABLE IF NOT EXISTS attempts (
+      id TEXT PRIMARY KEY, homework_id TEXT NOT NULL, name TEXT NOT NULL, token_hash TEXT NOT NULL, score INTEGER NOT NULL, correct INTEGER NOT NULL,
+      cur INTEGER NOT NULL, q_started BIGINT NOT NULL, streak INTEGER NOT NULL, started BIGINT NOT NULL, finished BIGINT, data TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS attempts_homework ON attempts (homework_id);
+    CREATE INDEX IF NOT EXISTS attempts_token ON attempts (token_hash);
+    CREATE TABLE IF NOT EXISTS resets (
+      token_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires BIGINT NOT NULL
+    );
+  `;
+}
+
 function sqliteStore() {
   const { DatabaseSync } = require('node:sqlite');
   const dir = process.env.DATA_DIR || path.join(__dirname, 'data');
@@ -21,6 +47,7 @@ function sqliteStore() {
     );
     CREATE INDEX IF NOT EXISTS quizzes_user ON quizzes (user_id);
   `);
+  db.exec(extraTables('BLOB'));
   const s = {
     userByEmail: db.prepare('SELECT * FROM users WHERE email = ?'),
     addUser: db.prepare('INSERT INTO users (email, name, pass, created) VALUES (?, ?, ?, ?)'),
@@ -37,6 +64,12 @@ function sqliteStore() {
   return {
     kind: 'SQLite file',
     ready: Promise.resolve(),
+    // Any other query, written with ? for values. Returns { rows, changes }.
+    q: async (sql, args = []) => {
+      const st = db.prepare(sql);
+      if (/^\s*select/i.test(sql)) return { rows: st.all(...args), changes: 0 };
+      return { rows: [], changes: Number(st.run(...args).changes) };
+    },
     userByEmail: async (email) => s.userByEmail.get(email) || null,
     addUser: async (email, name, pass) => Number(s.addUser.run(email, name, pass, Date.now()).lastInsertRowid),
     addSession: async (hash, userId, expires) => void s.addSession.run(hash, userId, expires),
@@ -67,10 +100,15 @@ function postgresStore(url) {
       id SERIAL PRIMARY KEY, user_id INTEGER NOT NULL, title TEXT NOT NULL, data TEXT NOT NULL, updated BIGINT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS quizzes_user ON quizzes (user_id);
-  `);
+  ` + extraTables('BYTEA'));
   return {
     kind: 'Postgres',
     ready,
+    q: async (sql, args = []) => {
+      let n = 0;
+      const res = await run(sql.replace(/\?/g, () => '$' + ++n), args);
+      return { rows: res.rows || [], changes: res.rowCount || 0 };
+    },
     userByEmail: async (email) => (await run('SELECT * FROM users WHERE email = $1', [email])).rows[0] || null,
     addUser: async (email, name, pass) =>
       (await run('INSERT INTO users (email, name, pass, created) VALUES ($1, $2, $3, $4) RETURNING id', [email, name, pass, Date.now()])).rows[0].id,

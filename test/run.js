@@ -12,7 +12,7 @@ const url = `http://localhost:${port}`;
 const run = (file, env = {}) => spawnSync(process.execPath, [path.join(__dirname, file)], { stdio: 'inherit', env: { ...process.env, ...env } }).status === 0;
 
 let ok = run('quiztext.js');
-const env = { ...process.env, PORT: String(port), DATA_DIR: dataDir, MAIL_DEBUG: '1', MAIL_DEBUG_FILE: path.join(dataDir, 'mail.log') };
+const env = { ...process.env, PORT: String(port), DATA_DIR: dataDir, MAIL_DEBUG: '1', COUNTDOWN_MS: '0', MAIL_DEBUG_FILE: path.join(dataDir, 'mail.log') };
 delete env.DATABASE_URL;
 const server = spawn(process.execPath, [path.join(root, 'server.js')], { env, stdio: ['ignore', 'ignore', 'inherit'] });
 
