@@ -98,7 +98,11 @@ function show(name) {
   if (name !== 'question') stopTimer();
   window.scrollTo(0, 0);
 }
-const blankQ = () => ({ text: '', options: ['', '', '', ''], correct: 0, time: 20 });
+const blankQ = () => ({ text: '', options: ['', '', '', ''], correct: 0, time: 20, points: 1 });
+// How much a question is worth: none, normal, double or triple
+const POINTS = [[1, 'Normal points'], [2, 'Double points'], [3, 'Triple points'], [0, 'No points']];
+const worth = (n) => (n === 0 ? 'No points' : n === 2 ? 'Double points' : n === 3 ? 'Triple points' : '');
+const withWorth = (text, n) => (worth(n) ? `${text} · ${worth(n)}` : text);
 
 // ---------- library ----------
 
@@ -157,7 +161,7 @@ $('#importFile').onchange = async (e) => {
     const questions = data.questions.map((q) => {
       const options = [0, 1, 2, 3].map((i) => String((q.options || [])[i] || '').slice(0, 120));
       const correct = Number.isInteger(q.correct) && q.correct >= 0 && q.correct < 4 ? q.correct : 0;
-      return { text: String(q.text || '').slice(0, 300), options, correct, time: Number(q.time) || 20 };
+      return { text: String(q.text || '').slice(0, 300), options, correct, time: Number(q.time) || 20, points: [0, 1, 2, 3].includes(q.points) ? q.points : 1 };
     });
     let saved;
     try {
@@ -208,7 +212,16 @@ function renderQuestions() {
       draft.questions.splice(qi, 1);
       renderQuestions();
     };
-    right.append(time, del);
+    const pts = el('select');
+    pts.setAttribute('aria-label', 'Points for this question');
+    for (const [v, label] of POINTS) {
+      const o = el('option', '', label);
+      o.value = v;
+      pts.append(o);
+    }
+    pts.value = [0, 1, 2, 3].includes(q.points) ? q.points : 1;
+    pts.onchange = () => (q.points = Number(pts.value));
+    right.append(pts, time, del);
     head.append(right);
 
     const text = el('textarea');
@@ -387,7 +400,7 @@ function hostQuiz(quiz) {
   // Empty options are dropped, so the correct index has to be worked out again
   const questions = quiz.questions.map((q) => {
     const kept = q.options.map((o, i) => ({ o: o.trim(), i })).filter((x) => x.o);
-    return { text: q.text.trim(), options: kept.map((x) => x.o), correct: kept.findIndex((x) => x.i === q.correct), time: q.time };
+    return { text: q.text.trim(), options: kept.map((x) => x.o), correct: kept.findIndex((x) => x.i === q.correct), time: q.time, points: q.points ?? 1 };
   });
   socket.emit('host:create', { quiz: { title: quiz.title, questions }, quizId: quiz.id, origin: location.origin }, (res) => {
     if (!res.ok) {
@@ -478,7 +491,7 @@ socket.on('host:closed', () => {
 });
 
 socket.on('host:question', (q) => {
-  $('#qNum').textContent = `Question ${q.index + 1} of ${q.total}`;
+  $('#qNum').textContent = withWorth(`Question ${q.index + 1} of ${q.total}`, q.points);
   $('#qText').textContent = q.text;
   $('#answered').textContent = q.answered;
   $('#playersN').textContent = q.players;
@@ -493,7 +506,7 @@ socket.on('host:answered', ({ answered, players }) => {
 });
 
 socket.on('host:reveal', (r) => {
-  $('#rNum').textContent = `Question ${r.index + 1} of ${r.total}`;
+  $('#rNum').textContent = withWorth(`Question ${r.index + 1} of ${r.total}`, r.points);
   $('#rText').textContent = r.text;
   $('#rTiles').replaceChildren(
     ...r.options.map((o, i) => {

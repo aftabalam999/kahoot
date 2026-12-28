@@ -159,3 +159,5 @@ button.role .sub { font-weight: 400; font-size: .95rem; color: var(--muted); }
 #v-result .verdict h1 { margin: 0; }
 .gapDots { text-align: center; color: var(--muted); font-size: 1.4rem; line-height: 1; margin-top: 6px; }
 .gapDots + .board.small { margin-top: 6px; }
+.qhead { flex-wrap: wrap; }
+.qhead h3 { white-space: nowrap; margin: 0; }

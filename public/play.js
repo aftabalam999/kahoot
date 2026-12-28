@@ -114,7 +114,8 @@ socket.on('p:lobby', ({ name }) => {
 
 socket.on('p:question', (q) => {
   if (q.answered) return show('sent');
-  $('#qNum').textContent = `Question ${q.index + 1} of ${q.total}`;
+  const worth = { 0: 'No points', 2: 'Double points', 3: 'Triple points' }[q.points];
+  $('#qNum').textContent = `Question ${q.index + 1} of ${q.total}` + (worth ? ` · ${worth}` : '');
   $('#qText').textContent = q.text;
   const box = $('#answers');
   box.replaceChildren(
@@ -201,7 +202,8 @@ socket.on('p:result', (r) => {
   v.className = 'verdict ' + (r.correct ? 'good' : r.answered ? 'bad' : 'none');
   $('#rMark').textContent = r.correct ? '✓' : r.answered ? '✗' : '⏰';
   $('#rTitle').textContent = r.correct ? 'Correct!' : r.answered ? 'Not this time' : "Time's up";
-  $('#rPoints').textContent = r.correct ? `+${r.points} points` : '';
+  const bonus = { 2: ' (double points)', 3: ' (triple points)' }[r.worth] || '';
+  $('#rPoints').textContent = !r.correct ? '' : r.worth === 0 ? 'This question had no points' : `+${r.points} points${bonus}`;
   $('#rAnswer').textContent = r.correct ? '' : `Correct answer: ${r.correctText}`;
   $('#rAnswer').hidden = r.correct;
   renderBoard($('#rBoard'), r.top, r.rank, r.of, r.score, 'Leaderboard');

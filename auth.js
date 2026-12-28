@@ -74,7 +74,8 @@ function cleanStoredQuiz(raw) {
     const correct = Number(item.correct);
     if (!Number.isInteger(correct) || correct < 0 || correct > 3) return null;
     const time = Math.min(240, Math.max(5, Math.round(Number(item.time)) || 20));
-    questions.push({ text: String(item.text ?? '').slice(0, 300), options, correct, time });
+    const points = [0, 1, 2, 3].includes(Number(item.points)) ? Number(item.points) : 1;
+    questions.push({ text: String(item.text ?? '').slice(0, 300), options, correct, time, points });
   }
   return { title, questions };
 }
