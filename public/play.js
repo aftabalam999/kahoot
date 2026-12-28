@@ -149,13 +149,52 @@ socket.on('p:question', (q) => {
   stopTimer = () => clearInterval(id);
 });
 
+// The leaderboard on the phone: a podium for the top three, then places 4 to 10, then the player's own place
+function renderBoard(box, top, rank, of, score, heading) {
+  const el = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  box.replaceChildren();
+  if (!top || !top.length) return;
+  box.append(el('h2', 'boardTitle', heading));
+
+  const podium = el('div', 'podium');
+  const medals = ['🥇', '🥈', '🥉'];
+  top.slice(0, 3).forEach((p, i) => {
+    const card = el('div', `pod p${i + 1}${rank === i + 1 ? ' me' : ''}`);
+    card.append(el('div', 'medal', medals[i]), el('div', 'nm', p.name), el('div', 'sc', String(p.score)));
+    if (rank === i + 1) card.append(el('div', 'youTag', 'You'));
+    podium.append(card);
+  });
+  box.append(podium);
+
+  if (top.length > 3) {
+    const list = el('ol', 'board small');
+    top.slice(3).forEach((p, i) => {
+      const li = el('li', rank === i + 4 ? 'me' : '');
+      li.append(el('span', 'who', `${i + 4}. ${p.name}${rank === i + 4 ? ' (you)' : ''}`), el('span', '', String(p.score)));
+      list.append(li);
+    });
+    box.append(list);
+  }
+
+  const mine = el('div', 'myRank');
+  mine.append(el('span', '', `Your rank: ${ordinal(rank)} of ${of}`), el('span', '', `${score} points`));
+  box.append(mine);
+}
+
 socket.on('p:result', (r) => {
   const v = $('#verdict');
   v.className = 'verdict ' + (r.correct ? 'good' : r.answered ? 'bad' : 'none');
   $('#rMark').textContent = r.correct ? '✓' : r.answered ? '✗' : '⏰';
   $('#rTitle').textContent = r.correct ? 'Correct!' : r.answered ? 'Not this time' : "Time's up";
   $('#rPoints').textContent = r.correct ? `+${r.points} points` : '';
-  $('#rAnswer').textContent = r.correct ? `You are ${ordinal(r.rank)} of ${r.of}.` : `Correct answer: ${r.correctText}. You are ${ordinal(r.rank)} of ${r.of}.`;
+  $('#rAnswer').textContent = r.correct ? '' : `Correct answer: ${r.correctText}`;
+  $('#rAnswer').hidden = r.correct;
+  renderBoard($('#rBoard'), r.top, r.rank, r.of, r.score, 'Leaderboard');
   $('#fScore').textContent = `${r.score} points`;
   show('result');
 });
@@ -164,6 +203,7 @@ socket.on('p:final', (f) => {
   localStorage.removeItem(SESSION); // a finished game should not come back on the next visit
   $('#fRank').textContent = `${ordinal(f.rank)} of ${f.of}`;
   $('#fDetail').textContent = `${f.score} points · ${f.correct} of ${f.total} correct`;
+  renderBoard($('#fBoard'), f.top, f.rank, f.of, f.score, 'Final leaderboard');
   show('final');
 });
 

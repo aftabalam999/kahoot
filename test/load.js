@@ -119,6 +119,14 @@ const call = async (method, path, body, cookie) => {
   assert.strictEqual(f.leaderboard[N - 1].correct, 1);
   await new Promise((res) => setTimeout(res, 200));
   assert.strictEqual(players[1].results.length, 3);
+  // Every phone gets the top ten, best first, and it agrees with that player's own rank
+  for (const res of players[1].results) {
+    assert.strictEqual(res.top.length, 10);
+    assert.ok(res.top.every((t, i) => i === 0 || res.top[i - 1].score >= t.score), 'top ten is sorted');
+    assert.deepStrictEqual(Object.keys(res.top[0]).sort(), ['name', 'score']);
+    if (res.rank <= 10) assert.strictEqual(res.top[res.rank - 1].score, res.score);
+  }
+  assert.strictEqual((await pf).top.length, 10, 'final screen gets the top ten too');
   assert.strictEqual(players[0].results.length, 3, 'rejoined player kept getting results');
 
   // Deleting a quiz ends the game that is running from it, and nobody can get back in

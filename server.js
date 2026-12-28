@@ -122,15 +122,18 @@ function revealPayload(g) {
   };
 }
 
-function resultPayload(g, p) {
+// The ten best players, shown on every phone
+const topTen = (order) => order.slice(0, 10).map((x) => ({ name: x.name, score: x.score }));
+
+function resultPayload(g, p, order = ranked(g)) {
   const q = g.quiz.questions[g.qIndex];
-  const order = ranked(g);
   return {
     ...(p.last || { answered: false, correct: false, points: 0 }),
     correctText: q.options[q.correct],
     score: p.score,
     rank: order.indexOf(p) + 1,
     of: order.length,
+    top: topTen(order),
   };
 }
 
@@ -142,9 +145,8 @@ function finalPayload(g) {
   };
 }
 
-function playerFinal(g, p) {
-  const order = ranked(g);
-  return { rank: order.indexOf(p) + 1, of: order.length, score: p.score, correct: p.correctCount, total: g.quiz.questions.length };
+function playerFinal(g, p, order = ranked(g)) {
+  return { rank: order.indexOf(p) + 1, of: order.length, score: p.score, correct: p.correctCount, total: g.quiz.questions.length, top: topTen(order) };
 }
 
 // ---------- game flow ----------
@@ -182,8 +184,9 @@ function endQuestion(g) {
     p.score += points;
     p.last = { answered: !!a, correct, points };
   }
+  const order = ranked(g);
   for (const p of g.players.values()) {
-    if (p.socketId) io.to(p.socketId).emit('p:result', resultPayload(g, p));
+    if (p.socketId) io.to(p.socketId).emit('p:result', resultPayload(g, p, order));
   }
   toHost(g, 'host:reveal', revealPayload(g));
 }
@@ -191,8 +194,9 @@ function endQuestion(g) {
 function endGame(g) {
   g.state = 'ended';
   g.endedAt = Date.now();
+  const order = ranked(g);
   for (const p of g.players.values()) {
-    if (p.socketId) io.to(p.socketId).emit('p:final', playerFinal(g, p));
+    if (p.socketId) io.to(p.socketId).emit('p:final', playerFinal(g, p, order));
   }
   toHost(g, 'host:final', finalPayload(g));
 }
