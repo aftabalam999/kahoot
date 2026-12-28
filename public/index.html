@@ -10,7 +10,10 @@
 <div class="wrap narrow">
   <div class="top">
     <div class="brand">Quiz<span>Rush</span></div>
-    <span id="conn" class="muted" hidden>Reconnecting…</span>
+    <div class="row">
+      <span id="conn" class="muted" hidden>Reconnecting…</span>
+      <button class="ghost small" id="langBtn" type="button"></button>
+    </div>
   </div>
 
   <section id="v-role" class="fill stack" hidden>
@@ -42,12 +45,13 @@
       <p class="error" id="joinError" role="alert"></p>
       <button class="big" type="submit" style="width:100%">Join</button>
     </form>
-    <p class="muted center">Not a student? <a href="/?role=choose">Go back</a></p>
+    <p class="muted center"><a href="/?role=choose">Go back</a></p>
   </section>
 
   <section id="v-lobby" class="fill center stack" hidden>
     <div class="bigmark">👋</div>
-    <h1>You're in, <span id="lobbyName"></span>!</h1>
+    <h1 id="lobbyHello"></h1>
+    <div class="teamTag" id="lobbyTeam" hidden></div>
     <p class="muted pulse">Look at the big screen. The game starts soon.</p>
   </section>
 
@@ -57,8 +61,15 @@
       <span class="clock" id="clock"></span>
     </div>
     <div class="bar" style="margin-bottom:14px"><i id="barFill"></i></div>
-    <h2 id="qText" style="margin-bottom:16px;overflow-wrap:anywhere"></h2>
+    <h2 id="qText" style="margin-bottom:12px;overflow-wrap:anywhere"></h2>
+    <img id="qImage" class="qimg" alt="Picture for this question" hidden>
+    <div class="countdown" id="countdown" hidden></div>
     <div class="answers" id="answers"></div>
+    <form id="textForm" class="stack" autocomplete="off" hidden>
+      <label for="textAnswer">Type your answer</label>
+      <input id="textAnswer" type="text" maxlength="60" autocapitalize="off" autocomplete="off">
+      <button class="big" type="submit" style="width:100%">Send</button>
+    </form>
   </section>
 
   <section id="v-sent" class="fill center stack" hidden>
@@ -72,8 +83,11 @@
       <div class="bigmark" id="rMark"></div>
       <h1 id="rTitle"></h1>
       <div id="rPoints"></div>
+      <div id="rStreak" class="streak" hidden></div>
     </div>
     <p id="rAnswer" class="muted"></p>
+    <div class="teamTag" id="rTeam" hidden></div>
+    <div id="rBoard" class="stack"></div>
   </section>
 
   <section id="v-final" class="fill center stack" hidden>
@@ -84,6 +98,8 @@
       <div class="score" id="fRank"></div>
       <div id="fDetail" class="muted"></div>
     </div>
+    <div class="teamTag" id="fTeam" hidden></div>
+    <div id="fBoard" class="stack"></div>
     <button class="ghost" id="againBtn">Back to start</button>
   </section>
 
@@ -97,6 +113,8 @@
   </div>
 </div>
 <script src="/socket.io/socket.io.js"></script>
+<script src="/hi.js"></script>
+<script src="/common.js"></script>
 <script src="/play.js"></script>
 </body>
 </html>

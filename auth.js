@@ -60,24 +60,7 @@ setInterval(() => {
   for (const [k, a] of attempts) if (a.reset < now) attempts.delete(k);
 }, 10 * 60 * 1000).unref();
 
-// ---------- quiz checks ----------
-
-function cleanStoredQuiz(raw) {
-  if (!raw || typeof raw !== 'object' || !Array.isArray(raw.questions)) return null;
-  if (raw.questions.length < 1 || raw.questions.length > 200) return null;
-  const title = typeof raw.title === 'string' ? raw.title.trim().slice(0, 100) : '';
-  if (!title) return null;
-  const questions = [];
-  for (const item of raw.questions) {
-    if (!item || !Array.isArray(item.options)) return null;
-    const options = [0, 1, 2, 3].map((i) => String(item.options[i] ?? '').slice(0, 120));
-    const correct = Number(item.correct);
-    if (!Number.isInteger(correct) || correct < 0 || correct > 3) return null;
-    const time = Math.min(240, Math.max(5, Math.round(Number(item.time)) || 20));
-    questions.push({ text: String(item.text ?? '').slice(0, 300), options, correct, time });
-  }
-  return { title, questions };
-}
+const { cleanStoredQuiz } = require('./quiz');
 const quizOut = (row) => ({ id: row.id, title: row.title, questions: JSON.parse(row.data) });
 
 // ---------- routes ----------
@@ -156,4 +139,4 @@ router.delete('/quizzes/:id', needUser, wrap(async (req, res) => {
   res.json({ ok: true });
 }));
 
-module.exports = { router, userFromCookie, store, events };
+module.exports = { router, userFromCookie, store, events, needUser, wrap, hashPassword, tooMany, sha };
