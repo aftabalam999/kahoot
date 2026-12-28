@@ -23,7 +23,7 @@ On your own computer, phones must be on the same Wi-Fi as the computer. To let p
 4. After each question the big screen shows the correct answer, how many chose each option, and the top 5.
 5. At the end there is a full leaderboard, which can be downloaded as a CSV file.
 
-There is no fixed limit on players. `npm test` checks accounts and plays a full game with 70 pretend players against a running server. It creates two test accounts, so point it at a test server.
+There is no fixed limit on players. `npm test` starts its own server with an empty test database, checks accounts and plays a full game with 70 pretend players. It does not touch your real data.
 
 ## Good to know
 
