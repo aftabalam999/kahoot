@@ -12,8 +12,3 @@ services:
         sync: false
       - key: TRUST_PROXY
         value: "1"
-      # Optional, for "Forgot your password?": a Resend API key and the sender address. Add them in Render's Environment page.
-      - key: RESEND_API_KEY
-        sync: false
-      - key: MAIL_FROM
-        sync: false
