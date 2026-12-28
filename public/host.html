@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>QuizRush – Presenter</title>
+  <title>QuizRush – Teacher</title>
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -12,14 +12,16 @@
     <div class="brand">Quiz<span>Rush</span></div>
     <div class="row">
       <span id="conn" class="muted" hidden>Reconnecting…</span>
+      <button class="ghost small" id="soundBtn" type="button" aria-pressed="true">🔊 Sound on</button>
+      <button class="ghost small" id="langBtn" type="button"></button>
       <span class="muted" id="who"></span>
       <button class="ghost small" id="logoutBtn" hidden>Log out</button>
       <a href="/?role=choose" class="muted" id="roleLink">Change role</a>
     </div>
   </div>
 
-  <!-- Log in / sign up -->
-  <section id="v-auth" class="stack" style="max-width:440px;margin:0 auto" hidden>
+  <!-- Log in / sign up / forgot password -->
+  <section id="v-auth" class="stack narrowBox" hidden>
     <h1 id="authTitle">Teacher log in</h1>
     <form id="authForm" class="stack">
       <div id="nameRow" hidden>
@@ -33,14 +35,50 @@
       <div>
         <label for="aPass">Password</label>
         <input id="aPass" type="password" minlength="8" maxlength="200" autocomplete="current-password" required>
-        <div class="muted" id="passHint" style="font-size:.85rem;margin-top:6px" hidden>At least 8 characters.</div>
+        <div class="muted hint" id="passHint" hidden>At least 8 characters.</div>
       </div>
       <p class="error" id="authError" role="alert"></p>
-      <button class="big" type="submit" id="authSubmit" style="width:100%">Log in</button>
+      <button class="big wide" type="submit" id="authSubmit">Log in</button>
     </form>
+    <p class="muted center"><button class="ghost small" id="forgotLink" type="button">Forgot your password?</button></p>
     <p class="muted center"><span id="authSwitchText">New here?</span> <button class="ghost small" id="authSwitch" type="button">Create a teacher account</button></p>
     <p class="muted center">Free for every teacher. No ads, no paid plans.</p>
   </section>
+
+  <section id="v-forgot" class="stack narrowBox" hidden>
+    <h1>Forgot your password?</h1>
+    <p class="muted">Type the email of your teacher account. We will send a link to choose a new password.</p>
+    <form id="forgotForm" class="stack">
+      <div>
+        <label for="fEmail">Email</label>
+        <input id="fEmail" type="email" maxlength="200" autocomplete="email" required>
+      </div>
+      <p class="muted" id="forgotNote" role="status"></p>
+      <p class="error" id="forgotError" role="alert"></p>
+      <button class="big wide" type="submit" id="forgotSubmit">Send the link</button>
+    </form>
+    <p class="muted center"><button class="ghost small" id="forgotBack" type="button">Back to log in</button></p>
+  </section>
+
+  <section id="v-reset" class="stack narrowBox" hidden>
+    <h1>Choose a new password</h1>
+    <form id="resetForm" class="stack">
+      <div>
+        <label for="rPass">New password</label>
+        <input id="rPass" type="password" minlength="8" maxlength="200" autocomplete="new-password" required>
+        <div class="muted hint">At least 8 characters.</div>
+      </div>
+      <p class="error" id="resetError" role="alert"></p>
+      <button class="big wide" type="submit" id="resetSubmit">Save new password</button>
+    </form>
+  </section>
+
+  <!-- Tabs for the three lists -->
+  <nav class="tabs" id="tabs" hidden>
+    <button data-tab="library" class="on">My quizzes</button>
+    <button data-tab="reports">Reports</button>
+    <button data-tab="homework">Homework</button>
+  </nav>
 
   <!-- My quizzes -->
   <section id="v-library" class="stack" hidden>
@@ -53,9 +91,73 @@
       </div>
     </div>
     <p class="muted">Your quizzes are saved to your account, so you can open them on any device. Export gives you a copy as a file.</p>
+    <p class="muted" id="libNote" role="status"></p>
     <p class="error" id="libError"></p>
     <div id="quizList" class="stack"></div>
   </section>
+
+  <!-- Reports -->
+  <section id="v-reports" class="stack" hidden>
+    <h1>Reports</h1>
+    <p class="muted">Every finished game is saved here: who came where, and which questions were hard.</p>
+    <p class="error" id="repError"></p>
+    <div id="reportList" class="stack"></div>
+  </section>
+
+  <section id="v-report" class="stack" hidden>
+    <div class="row spread">
+      <h1 id="repTitle"></h1>
+      <div class="row">
+        <button class="ghost" id="repCsv">Download (CSV)</button>
+        <button class="ghost" id="repBack">← Back to reports</button>
+      </div>
+    </div>
+    <p class="muted" id="repMeta"></p>
+    <div id="repTeams" class="stack"></div>
+    <h2>Hardest questions</h2>
+    <div id="repHard" class="stack"></div>
+    <h2>Players</h2>
+    <p class="muted">Click a player to see their answers.</p>
+    <div id="repPlayers" class="stack"></div>
+    <h2>All questions</h2>
+    <div id="repQuestions" class="stack"></div>
+  </section>
+
+  <!-- Homework -->
+  <section id="v-homework" class="stack" hidden>
+    <h1>Homework</h1>
+    <p class="muted">Give a quiz as homework: students open a link and play alone, at their own time. To make one, press “Homework” on a quiz in My quizzes.</p>
+    <p class="muted" id="hwNote" role="status"></p>
+    <p class="error" id="hwError"></p>
+    <div id="hwList" class="stack"></div>
+  </section>
+
+  <section id="v-hwdetail" class="stack" hidden>
+    <div class="row spread">
+      <h1 id="hwTitle"></h1>
+      <div class="row">
+        <button class="ghost" id="hwCsv">Download (CSV)</button>
+        <button class="ghost" id="hwBack">← Back to homework</button>
+      </div>
+    </div>
+    <p class="muted" id="hwMeta"></p>
+    <div id="hwPlayers" class="stack"></div>
+  </section>
+
+  <dialog id="hwDialog">
+    <form method="dialog" class="stack">
+      <h2 id="hwDialogTitle">Give as homework</h2>
+      <div>
+        <label for="hwDeadline">Last date and time to start (optional)</label>
+        <input id="hwDeadline" type="datetime-local">
+      </div>
+      <p class="error" id="hwDialogError"></p>
+      <div class="row">
+        <button value="ok" id="hwCreate">Create link</button>
+        <button value="cancel" class="ghost" type="button" id="hwCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
 
   <!-- Editor -->
   <section id="v-editor" class="stack" hidden>
@@ -68,7 +170,7 @@
       <input id="title" type="text" maxlength="100" placeholder="e.g. Chapter 3 revision">
     </div>
     <div id="questions" class="stack"></div>
-    <p class="muted" style="font-size:.85rem;">To add many questions at once, upload a PDF. Number each question (1. 2. 3.), start each option with A) B) C) D), and add a line like “Answer: B” after it. “Time: 30” is optional: without it a question gets 20 seconds. “Points: double” (or triple, or none) is optional too. <a href="/sample-quiz.pdf" download>Download a sample PDF</a></p>
+    <p class="muted hint">To add many questions at once, upload a PDF. Number each question (1. 2. 3.), start each option with A) B) C) D), and add a line like “Answer: B” after it. “Time: 30” and “Points: double” are optional. <a href="/sample-quiz.pdf" download>Download a sample PDF</a></p>
     <div class="sticky">
       <p class="muted" id="editNote" role="status"></p>
       <p class="error" id="editError"></p>
@@ -76,6 +178,7 @@
         <button class="ghost" id="addQ">+ Add question</button>
         <button class="ghost" id="pdfAddBtn">Add many from PDF</button>
         <input type="file" id="pdfFile" accept=".pdf,application/pdf" hidden>
+        <input type="file" id="imgFile" accept="image/*" hidden>
         <button id="saveBtn">Save quiz</button>
       </div>
     </div>
@@ -98,8 +201,17 @@
       <img id="qr" class="qr" alt="QR code to join the game">
     </div>
     <div class="row spread">
-      <h2><span id="count">0</span> joined</h2>
+      <h2 id="countLine"></h2>
       <div class="row">
+        <label for="teamSel" class="inline">Teams</label>
+        <select id="teamSel" class="auto">
+          <option value="0">No teams</option>
+          <option value="2">2 teams</option>
+          <option value="3">3 teams</option>
+          <option value="4">4 teams</option>
+          <option value="5">5 teams</option>
+          <option value="6">6 teams</option>
+        </select>
         <button class="ghost" id="closeBtn">Cancel game</button>
         <button class="big" id="startBtn" disabled>Start</button>
       </div>
@@ -112,13 +224,16 @@
   <section id="v-question" hidden>
     <div class="muted center" id="qNum"></div>
     <div class="qtext" id="qText"></div>
+    <img id="qImage" class="qimg big" alt="Picture for this question" hidden>
     <div class="bar"><i id="barFill"></i></div>
     <div class="stats">
-      <span><span id="answered">0</span> of <span id="playersN">0</span> answered</span>
+      <span id="answeredLine"></span>
       <span class="clock" id="clock"></span>
       <button class="ghost small" id="skipBtn">End question now</button>
     </div>
+    <div class="countdown" id="countdown" hidden></div>
     <div class="grid" id="tiles"></div>
+    <p class="typeHint" id="typeHint" hidden>Type your answer on your phone</p>
   </section>
 
   <!-- Reveal -->
@@ -126,18 +241,22 @@
     <div class="muted center" id="rNum"></div>
     <div class="qtext" id="rText"></div>
     <div class="grid" id="rTiles"></div>
+    <div class="card center" id="rTyped" hidden></div>
     <div class="row spread">
       <h2>Top players</h2>
       <button class="big" id="nextBtn">Next question</button>
     </div>
     <ol class="board" id="rBoard"></ol>
+    <div id="rTeams" class="stack"></div>
   </section>
 
   <!-- Final -->
   <section id="v-final" class="stack" hidden>
     <h1 class="center">Final results</h1>
     <p class="muted center" id="fTitle"></p>
+    <div id="fTeams" class="stack"></div>
     <ol class="board" id="fBoard"></ol>
+    <p class="muted">This game is saved in Reports.</p>
     <div class="row">
       <button id="doneBtn">Back to my quizzes</button>
       <button class="ghost" id="csvBtn">Download results (CSV)</button>
@@ -145,7 +264,10 @@
   </section>
 </div>
 <script src="/socket.io/socket.io.js"></script>
+<script src="/hi.js"></script>
+<script src="/common.js"></script>
 <script src="/quiztext.js"></script>
+<script src="/sfx.js"></script>
 <script src="/host.js"></script>
 </body>
 </html>

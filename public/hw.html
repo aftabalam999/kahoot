@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QuizRush – Homework</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body class="phone">
+<div class="wrap narrow">
+  <div class="top">
+    <div class="brand">Quiz<span>Rush</span></div>
+    <button class="ghost small" id="langBtn" type="button"></button>
+  </div>
+
+  <section id="v-wait" class="fill center stack">
+    <p class="muted pulse">Loading…</p>
+  </section>
+
+  <section id="v-gone" class="fill center stack" hidden>
+    <h1 id="goneTitle"></h1>
+    <a class="btn" href="/">Go to the start</a>
+  </section>
+
+  <section id="v-intro" class="fill stack" hidden>
+    <div class="muted">Homework</div>
+    <h1 id="hwTitle"></h1>
+    <p class="muted" id="hwInfo"></p>
+    <p class="muted">You play alone. Each question has a time limit, and a faster correct answer earns more points. You can do it once.</p>
+    <form id="startForm" class="stack" autocomplete="off">
+      <div>
+        <label for="name">Your name</label>
+        <input id="name" type="text" maxlength="20" placeholder="Name" required>
+      </div>
+      <p class="error" id="startError" role="alert"></p>
+      <button class="big" type="submit" style="width:100%">Start</button>
+    </form>
+  </section>
+
+  <section id="v-question" class="fill" hidden>
+    <div class="row spread" style="margin-bottom:10px">
+      <span class="muted" id="qNum"></span>
+      <span class="clock" id="clock"></span>
+    </div>
+    <div class="bar" style="margin-bottom:14px"><i id="barFill"></i></div>
+    <h2 id="qText" style="margin-bottom:12px;overflow-wrap:anywhere"></h2>
+    <img id="qImage" class="qimg" alt="Picture for this question" hidden>
+    <div class="answers" id="answers"></div>
+    <form id="textForm" class="stack" autocomplete="off" hidden>
+      <label for="textAnswer">Type your answer</label>
+      <input id="textAnswer" type="text" maxlength="60" autocapitalize="off" autocomplete="off">
+      <button class="big" type="submit" style="width:100%">Send</button>
+    </form>
+    <p class="error" id="qError" role="alert"></p>
+  </section>
+
+  <section id="v-result" class="fill center stack" hidden>
+    <div class="verdict" id="verdict">
+      <div class="bigmark" id="rMark"></div>
+      <h1 id="rTitle"></h1>
+      <div id="rPoints"></div>
+      <div id="rStreak" class="streak" hidden></div>
+    </div>
+    <p id="rAnswer" class="muted"></p>
+    <button class="big" id="nextBtn" style="width:100%">Next question</button>
+  </section>
+
+  <section id="v-final" class="fill center stack" hidden>
+    <div class="bigmark">🏁</div>
+    <h1>Homework done</h1>
+    <div class="card stack">
+      <div id="fName"></div>
+      <div class="score" id="fScoreBig"></div>
+      <div id="fDetail" class="muted"></div>
+    </div>
+    <div id="fBoard" class="stack"></div>
+    <p class="muted">Your teacher can see your result. You can close this page.</p>
+  </section>
+
+  <div class="footer" id="footer" hidden>
+    <span id="footName"></span>
+    <span id="footScore"></span>
+  </div>
+</div>
+<script src="/hi.js"></script>
+<script src="/common.js"></script>
+<script src="/hw.js"></script>
+</body>
+</html>

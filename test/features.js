@@ -69,7 +69,9 @@ const call = async (method, path, body, cookie, raw) => {
     players.push({ s, name, results: [] });
     s.on('p:result', (x) => players[players.length - 1] && players.find((p) => p.s === s).results.push(x));
   }
-  let hp = once(host, 'host:players');
+  // Earlier "players" messages from the joins may still be on their way, so wait for the one that has teams
+  const hp = new Promise((res) => { const on = (m) => { if (m.teams === 2) { host.off('host:players', on); res(m); } }; host.on('host:players', on); });
+  await sleep(50);
   const lobbies = players.map((p) => once(p.s, 'p:lobby'));
   host.emit('host:teams', { teams: 2 });
   const withTeams = await hp;

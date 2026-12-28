@@ -161,3 +161,51 @@ button.role .sub { font-weight: 400; font-size: .95rem; color: var(--muted); }
 .gapDots + .board.small { margin-top: 6px; }
 .qhead { flex-wrap: wrap; }
 .qhead h3 { white-space: nowrap; margin: 0; }
+
+/* ----- added with the newer features ----- */
+.hint { font-size: .85rem; margin-top: 6px; }
+.wide { width: 100%; }
+.narrowBox { max-width: 440px; margin: 0 auto; }
+select.auto, .qhead select { width: auto; }
+label.inline { display: inline; margin: 0; }
+button.ghost.small.danger, button.danger.small { color: #ff8a8e; border-color: #6b2d33; }
+
+/* Tabs on the teacher page */
+.tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.tabs button { background: transparent; color: var(--muted); border: 1px solid transparent; }
+.tabs button.on { color: var(--text); border-color: var(--line); background: var(--card); }
+
+/* Editor extras */
+.tools { gap: 6px; }
+.thumb { height: 72px; max-width: 160px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.preview { border: 2px dashed var(--line); border-radius: 14px; padding: 14px; }
+.preview .qtext { font-size: 1.4rem; margin: 4px 0 10px; }
+.preview .tile { min-height: 56px; font-size: 1rem; padding: 12px; }
+input[readonly] { opacity: .8; }
+
+/* Pictures in questions */
+.qimg { display: block; max-width: 100%; max-height: 30vh; margin: 0 auto 14px; border-radius: 14px; background: #fff; }
+.qimg.big { max-height: 38vh; }
+
+/* 3, 2, 1 */
+.countdown { font-size: clamp(5rem, 22vw, 11rem); font-weight: 900; text-align: center; color: var(--accent); line-height: 1.1; padding: 20px 0; }
+.typeHint { text-align: center; font-size: clamp(1.2rem, 3vw, 2rem); font-weight: 700; color: var(--muted); padding: 30px 0; }
+.streak { margin-top: 6px; font-weight: 800; }
+
+/* Teams: each has a colour and its name is always written too */
+.teamTag { display: inline-block; align-self: center; border-radius: 999px; padding: 8px 16px; font-weight: 800; background: var(--card); border: 2px solid var(--line); }
+.team-red { border-color: #e5484d !important; } .team-blue { border-color: #3b82f6 !important; } .team-green { border-color: #2fb36b !important; }
+.team-yellow { border-color: #ffc531 !important; } .team-purple { border-color: #a855f7 !important; } .team-orange { border-color: #f97316 !important; }
+.chip[class*="team-"] { border-width: 2px; }
+.board li[class*="team-"] { border-left: 8px solid; }
+
+/* Reports and homework */
+details.card { padding: 14px 18px; }
+details.card summary { cursor: pointer; font-weight: 700; }
+details.card[open] summary { margin-bottom: 10px; }
+.ans { display: flex; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 8px; overflow-wrap: anywhere; }
+.ans.good { background: rgba(47, 179, 107, .18); }
+.ans.bad { background: rgba(229, 72, 77, .16); }
+dialog { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 22px; width: min(440px, 92vw); }
+dialog::backdrop { background: rgba(0, 0, 0, .6); }
+a.btn { align-self: center; }
