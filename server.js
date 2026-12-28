@@ -197,6 +197,21 @@ function endGame(g) {
   toHost(g, 'host:final', finalPayload(g));
 }
 
+// Ends a game for everyone in it. Phones go back to the "teacher or student" screen.
+function closeGame(g) {
+  clearTimeout(g.timer);
+  io.to(room(g)).emit('p:closed');
+  toHost(g, 'host:closed');
+  games.delete(g.pin);
+}
+
+// A deleted quiz takes its running games with it
+auth.events.on('quizDeleted', ({ userId, quizId }) => {
+  for (const g of [...games.values()]) {
+    if (g.userId === userId && g.quizId === quizId) closeGame(g);
+  }
+});
+
 function syncPlayer(g, p, socket) {
   if (g.state === 'lobby') socket.emit('p:lobby', { name: p.name, title: g.quiz.title });
   else if (g.state === 'question') socket.emit('p:question', { ...questionPayload(g), answered: g.answers.has(p.id) });
@@ -236,6 +251,8 @@ io.on('connection', (socket) => {
       pin,
       hostKey: crypto.randomBytes(16).toString('hex'),
       hostSocket: socket.id,
+      userId: socket.data.user.id,
+      quizId: Number(data && data.quizId) || null,
       quiz,
       players: new Map(),
       answers: new Map(),
@@ -300,10 +317,7 @@ io.on('connection', (socket) => {
 
   socket.on('host:close', () => {
     const g = hostGame();
-    if (!g) return;
-    io.to(room(g)).emit('p:closed');
-    clearTimeout(g.timer);
-    games.delete(g.pin);
+    if (g) closeGame(g);
   });
 
   socket.on('player:join', (data, ack) => {
@@ -368,9 +382,7 @@ setInterval(() => {
   const now = Date.now();
   for (const [pin, g] of games) {
     if (now - g.created > GAME_TTL_MS || (g.endedAt && now - g.endedAt > ENDED_TTL_MS)) {
-      clearTimeout(g.timer);
-      io.to(room(g)).emit('p:closed');
-      games.delete(pin);
+      closeGame(g);
     }
   }
 }, 60 * 1000).unref();

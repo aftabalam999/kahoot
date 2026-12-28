@@ -77,7 +77,7 @@ label { font-weight: 600; font-size: .9rem; color: var(--muted); display: block;
 .qhead select { width: auto; }
 .sticky { position: sticky; bottom: 0; background: var(--bg); border-top: 1px solid var(--line); padding: 10px 0 12px; }
 .sticky p { margin: 0 0 8px; }
-.sticky p:empty { display: none; }
+.sticky p:empty, #roleNote:empty { display: none; }
 
 /* Lobby */
 .lobby { display: grid; grid-template-columns: 1fr auto; gap: 24px; align-items: center; }

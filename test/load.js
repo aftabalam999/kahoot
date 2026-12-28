@@ -121,6 +121,17 @@ const call = async (method, path, body, cookie) => {
   assert.strictEqual(players[1].results.length, 3);
   assert.strictEqual(players[0].results.length, 3, 'rejoined player kept getting results');
 
+  // Deleting a quiz ends the game that is running from it, and nobody can get back in
+  const q2 = (await call('POST', '/api/quizzes', stored, login.cookie)).data.quiz;
+  const g2 = await emit(host, 'host:create', { quiz, quizId: q2.id, origin: URL });
+  const p2 = await connect();
+  const j2 = await emit(p2, 'player:join', { pin: g2.pin, name: 'Late' });
+  const closedForPlayer = once(p2, 'p:closed');
+  const closedForHost = once(host, 'host:closed');
+  await call('DELETE', `/api/quizzes/${q2.id}`, null, login.cookie);
+  await Promise.all([closedForPlayer, closedForHost]);
+  assert.strictEqual((await emit(p2, 'player:join', { pin: g2.pin, playerId: j2.playerId })).ok, false, 'a closed game cannot be rejoined');
+
   console.log(`OK: ${N} players, 3 questions. Winner: ${f.leaderboard[0].name} with ${f.leaderboard[0].score}`);
   process.exit(0);
 })().catch((e) => { console.error('FAILED:', e.message); process.exit(1); });

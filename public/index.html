@@ -15,7 +15,8 @@
 
   <section id="v-role" class="fill stack" hidden>
     <h1>Who are you?</h1>
-    <p class="muted">Choose once. You can change it later.</p>
+    <p class="error" id="roleNote" role="status"></p>
+    <p class="muted">Choose how you want to use QuizRush.</p>
     <button class="role" id="roleTeacher">
       <span class="bigmark">🧑‍🏫</span>
       <span><strong>I'm a teacher</strong><br><span class="sub">Make quizzes and run a game</span></span>
@@ -41,7 +42,7 @@
       <p class="error" id="joinError" role="alert"></p>
       <button class="big" type="submit" style="width:100%">Join</button>
     </form>
-    <p class="muted center">Not a student? <a href="/?role=choose">Change role</a></p>
+    <p class="muted center">Not a student? <a href="/?role=choose">Go back</a></p>
   </section>
 
   <section id="v-lobby" class="fill center stack" hidden>
@@ -83,12 +84,11 @@
       <div class="score" id="fRank"></div>
       <div id="fDetail" class="muted"></div>
     </div>
-    <button class="ghost" id="againBtn">Join another game</button>
+    <button class="ghost" id="againBtn">Back to start</button>
   </section>
 
-  <section id="v-gone" class="fill center stack" hidden>
-    <h1 id="goneTitle"></h1>
-    <button id="goneBtn">Join a game</button>
+  <section id="v-wait" class="fill center stack" hidden>
+    <p class="muted pulse">Getting you back into your game…</p>
   </section>
 
   <div class="footer" id="footer" hidden>

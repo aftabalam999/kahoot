@@ -8,7 +8,7 @@ let stopTimer = () => {};
 function show(name) {
   for (const s of document.querySelectorAll('section')) s.hidden = s.id !== 'v-' + name;
   if (name !== 'question') stopTimer();
-  $('#footer').hidden = !me || ['role', 'join', 'gone', 'final'].includes(name);
+  $('#footer').hidden = !me || ['role', 'join', 'wait', 'final'].includes(name);
 }
 function saved() {
   try {
@@ -35,16 +35,31 @@ if (params.get('role') === 'choose') {
   history.replaceState(null, '', '/');
 }
 
-// A QR code or PIN link always means a student. Otherwise ask once and remember.
-if (urlPin) {
-  localStorage.setItem(ROLE, 'student');
+// Back to the very first screen: "teacher or student". Used whenever there is no live game to be in.
+function toStart(note) {
+  forget();
+  if (localStorage.getItem(ROLE) === 'student') localStorage.removeItem(ROLE);
+  history.replaceState(null, '', '/');
+  $('#pin').value = '';
+  $('#joinError').textContent = '';
+  $('#roleNote').textContent = note || '';
+  show('role');
+}
+
+// Where a page load lands:
+//   in a game that is still running  -> back into that game (a refresh or a locked phone must not throw a student out)
+//   a QR code or PIN link            -> the join screen
+//   a teacher                        -> the teacher page
+//   anything else                    -> "teacher or student"
+const old = saved();
+if (old && (!urlPin || urlPin === old.pin)) {
+  show('wait'); // the connect handler below tries to rejoin, and goes to the start if the game is gone
+} else if (urlPin) {
   $('#pin').value = urlPin.replace(/\D/g, '').slice(0, 6);
   show('join');
   $('#name').focus();
 } else if (localStorage.getItem(ROLE) === 'teacher') {
   location.replace('/host.html');
-} else if (localStorage.getItem(ROLE) === 'student') {
-  show('join');
 } else {
   show('role');
 }
@@ -54,7 +69,7 @@ $('#roleTeacher').onclick = () => {
   location.href = '/host.html';
 };
 $('#roleStudent').onclick = () => {
-  localStorage.setItem(ROLE, 'student');
+  $('#roleNote').textContent = '';
   show('join');
   $('#pin').focus();
 };
@@ -76,8 +91,8 @@ $('#joinForm').onsubmit = (e) => {
     $('#joinError').textContent = 'The PIN has 6 digits.';
     return;
   }
-  const old = saved();
-  join({ pin, name: $('#name').value, playerId: old && old.pin === pin ? old.playerId : undefined }, (err) => {
+  const before = saved();
+  join({ pin, name: $('#name').value, playerId: before && before.pin === pin ? before.playerId : undefined }, (err) => {
     $('#joinError').textContent = err || 'Could not join. Try again.';
   });
 };
@@ -86,11 +101,8 @@ $('#joinForm').onsubmit = (e) => {
 socket.on('connect', () => {
   $('#conn').hidden = true;
   const s = me || saved();
-  if (!s || (urlPin && urlPin !== s.pin) || localStorage.getItem(ROLE) !== 'student') return;
-  join({ pin: s.pin, playerId: s.playerId }, () => {
-    forget();
-    show(localStorage.getItem(ROLE) === 'student' ? 'join' : 'role');
-  });
+  if (!s || (urlPin && urlPin !== s.pin)) return;
+  join({ pin: s.pin, playerId: s.playerId }, () => toStart('That game has ended.'));
 });
 socket.on('disconnect', () => ($('#conn').hidden = false));
 
@@ -155,19 +167,6 @@ socket.on('p:final', (f) => {
   show('final');
 });
 
-function gone(title) {
-  forget();
-  $('#goneTitle').textContent = title;
-  show('gone');
-}
-socket.on('p:kicked', () => gone('The presenter removed you from this game.'));
-socket.on('p:closed', () => gone('The presenter ended this game.'));
-
-const restart = () => {
-  forget();
-  history.replaceState(null, '', '/');
-  $('#pin').value = '';
-  show('join');
-};
-$('#againBtn').onclick = restart;
-$('#goneBtn').onclick = restart;
+socket.on('p:kicked', () => toStart('The teacher removed you from this game.'));
+socket.on('p:closed', () => toStart('The teacher ended this game.'));
+$('#againBtn').onclick = () => toStart();

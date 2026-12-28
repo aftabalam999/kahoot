@@ -3,6 +3,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { promisify } = require('util');
 const store = require('./store');
+const events = new (require('events').EventEmitter)(); // lets the game server react, e.g. when a quiz is deleted
 
 const scrypt = promisify(crypto.scrypt);
 const COOKIE = 'qr_session';
@@ -149,8 +150,10 @@ router.put('/quizzes/:id', needUser, wrap(async (req, res) => {
 }));
 
 router.delete('/quizzes/:id', needUser, wrap(async (req, res) => {
-  await store.dropQuiz(Number.parseInt(req.params.id, 10) || 0, req.user.id);
+  const quizId = Number.parseInt(req.params.id, 10) || 0;
+  await store.dropQuiz(quizId, req.user.id);
+  events.emit('quizDeleted', { userId: req.user.id, quizId });
   res.json({ ok: true });
 }));
 
-module.exports = { router, userFromCookie, store };
+module.exports = { router, userFromCookie, store, events };

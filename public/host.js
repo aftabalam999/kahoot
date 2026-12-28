@@ -122,7 +122,7 @@ function renderLibrary() {
     exp.onclick = () => download(`${(q.title || 'quiz').replace(/[^\w-]+/g, '_')}.json`, JSON.stringify({ title: q.title, questions: q.questions }, null, 2), 'application/json');
     const del = el('button', 'danger', 'Delete');
     del.onclick = async () => {
-      if (!confirm(`Delete “${q.title}”? This cannot be undone.`)) return;
+      if (!confirm(`Delete “${q.title}”? This cannot be undone. A game running from this quiz will end for everyone.`)) return;
       try {
         await api('DELETE', `/api/quizzes/${q.id}`);
         quizzes = quizzes.filter((x) => x.id !== q.id);
@@ -389,7 +389,7 @@ function hostQuiz(quiz) {
     const kept = q.options.map((o, i) => ({ o: o.trim(), i })).filter((x) => x.o);
     return { text: q.text.trim(), options: kept.map((x) => x.o), correct: kept.findIndex((x) => x.i === q.correct), time: q.time };
   });
-  socket.emit('host:create', { quiz: { title: quiz.title, questions }, origin: location.origin }, (res) => {
+  socket.emit('host:create', { quiz: { title: quiz.title, questions }, quizId: quiz.id, origin: location.origin }, (res) => {
     if (!res.ok) {
       $('#libError').textContent = res.error;
       return;
@@ -468,6 +468,14 @@ function startTimer(remaining, duration) {
 }
 
 socket.on('host:players', ({ players }) => renderPlayers(players));
+
+// The game was ended from somewhere else, for example its quiz was deleted in another tab
+socket.on('host:closed', () => {
+  sessionStorage.removeItem(SESSION);
+  if (!$('#v-auth').hidden) return;
+  renderLibrary();
+  show('library');
+});
 
 socket.on('host:question', (q) => {
   $('#qNum').textContent = `Question ${q.index + 1} of ${q.total}`;
