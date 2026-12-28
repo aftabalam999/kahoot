@@ -181,6 +181,16 @@ function renderBoard(box, top, rank, of, score, heading) {
     box.append(list);
   }
 
+  // Outside the top ten: the player's own row comes after a gap, so they still see their name and place
+  if (rank > top.length) {
+    box.append(el('div', 'gapDots', '⋮'));
+    const own = el('ol', 'board small');
+    const li = el('li', 'me');
+    li.append(el('span', 'who', `${rank}. ${me ? me.name : 'You'} (you)`), el('span', '', String(score)));
+    own.append(li);
+    box.append(own);
+  }
+
   const mine = el('div', 'myRank');
   mine.append(el('span', '', `Your rank: ${ordinal(rank)} of ${of}`), el('span', '', `${score} points`));
   box.append(mine);
