@@ -78,7 +78,8 @@ function cleanQuiz(raw) {
     if (!text || options.length < 2 || options.length > 4) return null;
     if (options.some((o) => !o)) return null;
     if (!Number.isInteger(correct) || correct < 0 || correct >= options.length) return null;
-    questions.push({ text, options, correct, time });
+    const points = [0, 1, 2, 3].includes(Number(q.points)) ? Number(q.points) : 1; // 0 none, 1 normal, 2 double, 3 triple
+    questions.push({ text, options, correct, time, points });
   }
   return { title: str(raw.title, 100) || 'Quiz', questions };
 }
@@ -102,6 +103,7 @@ function questionPayload(g) {
     text: q.text,
     options: q.options,
     duration: q.time * 1000,
+    points: q.points,
     remaining: Math.max(0, g.qEnd - Date.now()),
   };
 }
@@ -116,6 +118,7 @@ function revealPayload(g) {
     text: q.text,
     options: q.options,
     correct: q.correct,
+    points: q.points,
     counts,
     leaderboard: ranked(g).slice(0, 5).map((p) => ({ name: p.name, score: p.score })),
     isLast: g.qIndex === g.quiz.questions.length - 1,
@@ -176,11 +179,11 @@ function endQuestion(g) {
     if (correct) {
       // 1000 for an instant answer, falling to 500 at the last moment
       const used = Math.min(1, Math.max(0, (a.at - g.qStart) / (q.time * 1000)));
-      points = Math.round(1000 - 500 * used);
+      points = Math.round(1000 - 500 * used) * q.points;
       p.correctCount++;
     }
     p.score += points;
-    p.last = { answered: !!a, correct, points };
+    p.last = { answered: !!a, correct, points, worth: q.points };
   }
   for (const p of g.players.values()) {
     if (p.socketId) io.to(p.socketId).emit('p:result', resultPayload(g, p));

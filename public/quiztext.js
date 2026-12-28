@@ -5,6 +5,7 @@
 //   A) option   B) option       also  (a)  a.  A:   one per line or several on a line
 //   Answer: B                   also  Ans: (b)  Correct answer: Mars  or a * in front of the right option
 //   Time: 30                    optional; a question without a time gets 20 seconds
+//   Points: double              optional; also triple, none, 2x, 3x, 0. Without it a question has normal points
 //   Answer key: 1-B, 2-C ...    optional list at the end, used for questions with no answer of their own
 (function (root) {
   const DEFAULT_TIME = 20;
@@ -15,6 +16,7 @@
   const KEY_RE = /^(?:answer\s*key|answers|solutions?)\b\s*[:.\-]?\s*(.*)$/i;
   const ANS_RE = /^(?:ans|answer|correct\s+answer|correct\s+option|right\s+answer|correct|key)\b\s*(?:is\b)?\s*[:.\-–=]*\s*(.+)$/i;
   const TIME_RE = /^(?:time\s*limit|timer|time)\b\s*[:.\-–=]?\s*(\d+(?:\.\d+)?)\s*(m|min|mins|minutes?)?\b/i;
+  const POINTS_RE = /^(?:points?|marks?|score)\b\s*[:.\-–=]?\s*(.+)$/i;
   const STOP_RE = /^(?:explanation|solution|hint|reason)\b/i;
   const PAGE_RE = /^(?:page\s*)?\d{1,4}(?:\s*(?:of|\/)\s*\d{1,4})?$/i;
   const MARK_RE = /\s*(?:\*+|✓|✔|\((?:correct|right)(?: answer)?\)|\[(?:correct|right)(?: answer)?\])\s*$/i;
@@ -86,7 +88,7 @@
         continue;
       }
       if ((m = Q_RE.exec(line))) {
-        cur = { num: Number(m[1] || m[2]), text: m[3], options: [], correct: -1, time: 0, closed: false };
+        cur = { num: Number(m[1] || m[2]), text: m[3], options: [], correct: -1, time: 0, points: 1, closed: false };
         found.push(cur);
         continue;
       }
@@ -100,6 +102,12 @@
       }
       if ((m = TIME_RE.exec(line))) {
         cur.time = Number(m[1]) * (m[2] ? 60 : 1);
+        cur.closed = true;
+        continue;
+      }
+      if ((m = POINTS_RE.exec(line)) && cur.options.length) {
+        const v = m[1].trim().toLowerCase();
+        cur.points = /^(0|no|none|zero|nil)\b/.test(v) ? 0 : /^(triple|3\s*x|x\s*3|3\b)/.test(v) ? 3 : /^(double|2\s*x|x\s*2|2\b)/.test(v) ? 2 : 1;
         cur.closed = true;
         continue;
       }
@@ -135,7 +143,7 @@
       else if (options.length > 4) errors.push(`${name}: it has ${options.length} options; a question can have 4 at most.`);
       else {
         let correct = q.correct >= 0 ? q.correct : key.has(q.num) ? key.get(q.num) : -1;
-        const out = { text: q.text.trim().slice(0, 300), options: [0, 1, 2, 3].map((i) => options[i] || ''), correct: 0, time: q.time > 0 ? nearest(times, q.time) : DEFAULT_TIME };
+        const out = { text: q.text.trim().slice(0, 300), options: [0, 1, 2, 3].map((i) => options[i] || ''), correct: 0, time: q.time > 0 ? nearest(times, q.time) : DEFAULT_TIME, points: q.points };
         if (correct >= 0 && correct < options.length) out.correct = correct;
         else {
           out.check = true;

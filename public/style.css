@@ -134,3 +134,5 @@ button.role .sub { font-weight: 400; font-size: .95rem; color: var(--muted); }
 .pulse { animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
+.qhead { flex-wrap: wrap; }
+.qhead h3 { white-space: nowrap; margin: 0; }

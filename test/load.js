@@ -8,8 +8,8 @@ const N = Number(process.env.PLAYERS) || 70;
 const quiz = {
   title: 'Load test',
   questions: [
-    { text: '2 + 2?', options: ['3', '4', '5', '6'], correct: 1, time: 10 },
-    { text: 'Capital of India?', options: ['Mumbai', 'New Delhi'], correct: 1, time: 10 },
+    { text: '2 + 2?', options: ['3', '4', '5', '6'], correct: 1, time: 10, points: 2 },
+    { text: 'Capital of India?', options: ['Mumbai', 'New Delhi'], correct: 1, time: 10, points: 0 },
     { text: 'Nobody answers this one', options: ['a', 'b', 'c'], correct: 2, time: 5 },
   ],
 };
@@ -115,7 +115,11 @@ const call = async (method, path, body, cookie) => {
   await pf;
   assert.strictEqual(f.leaderboard.length, N);
   assert.strictEqual(f.leaderboard[0].correct, 2);
-  assert.ok(f.leaderboard[0].score > 1000 && f.leaderboard[0].score <= 2000);
+  // Question 1 was worth double and question 2 nothing, so the best score is one doubled answer
+  assert.ok(f.leaderboard[0].score > 1000 && f.leaderboard[0].score <= 2000 && f.leaderboard[0].score % 2 === 0);
+  assert.strictEqual(q1.points, 2, 'phones are told a question is worth double');
+  assert.deepStrictEqual([players[1].results[0].worth, players[1].results[1].worth, players[1].results[1].points], [2, 0, 0]);
+  assert.strictEqual(players[1].results[1].correct, true, 'a no-points answer still counts as correct');
   assert.strictEqual(f.leaderboard[N - 1].correct, 1);
   await new Promise((res) => setTimeout(res, 200));
   assert.strictEqual(players[1].results.length, 3);

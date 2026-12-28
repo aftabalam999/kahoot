@@ -26,13 +26,19 @@ b) neither is this
 `);
 assert.deepStrictEqual(r.errors, []);
 assert.strictEqual(r.unanswered, 0);
-assert.deepStrictEqual(r.questions[0], { text: 'Which planet is known as the Red Planet?', options: ['Venus', 'Mars', 'Jupiter', 'Saturn'], correct: 1, time: 30 });
-assert.deepStrictEqual(r.questions[1], { text: 'Water boils at 100 degrees Celsius at sea level.', options: ['True', 'False', '', ''], correct: 0, time: 20 });
+assert.deepStrictEqual(r.questions[0], { text: 'Which planet is known as the Red Planet?', options: ['Venus', 'Mars', 'Jupiter', 'Saturn'], correct: 1, time: 30, points: 1 });
+assert.deepStrictEqual(r.questions[1], { text: 'Water boils at 100 degrees Celsius at sea level.', options: ['True', 'False', '', ''], correct: 0, time: 20, points: 1 });
 
 // No time anywhere: every question gets 20 seconds. Odd times go to the nearest choice; minutes work.
 assert.strictEqual(q('1. Q?\nA) x\nB) y\nAnswer: A').questions[0].time, 20);
 assert.strictEqual(q('1. Q?\nA) x\nB) y\nAnswer: A\nTime: 50 seconds').questions[0].time, 45);
 assert.strictEqual(q('1. Q?\nA) x\nB) y\nAnswer: A\nTime limit - 1 min').questions[0].time, 60);
+
+// Points: double, triple, none; anything else is normal
+for (const [line, want] of [['Points: double', 2], ['Points: 2x', 2], ['Points - Triple', 3], ['Points: 3', 3], ['Points: none', 0], ['Points: 0', 0], ['Marks: 4', 1], ['Points: normal', 1]]) {
+  assert.strictEqual(q('1. Q?\nA) x\nB) y\nAnswer: A\n' + line).questions[0].points, want, line);
+}
+assert.strictEqual(q('1. Q?\nA) x\nB) y\nAnswer: A').questions[0].points, 1);
 
 // Options side by side, as in a two-column layout; Q-style numbers; answer given as the option's text
 r = q('Q1. Largest ocean?\nA. Atlantic   B. Indian\nC. Arctic   D. Pacific\nCorrect answer: pacific\nQuestion 2: 12 x 8 = ?\na) 86 b) 96 c) 98 d) 108\nAnswer is b');
